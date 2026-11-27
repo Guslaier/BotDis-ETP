@@ -87,15 +87,33 @@ for (const file of commandFiles) {
 // สร้าง Audio Engine และ QueueManager
 const kazagumo = new QueueManager(client);
 
-// Event เมื่อกำลังเตรียมโหลดเพลงถัดไป
-kazagumo.on("playerPrepare", async (player, track) => {
+// Event เมื่อกำลังเตรียมโหลดเพลงถัดไป (Debounce 350ms so 2ms cache hits never race/overwrite Now Playing card)
+kazagumo.on("playerPrepare", (player, track) => {
     if (!player || player._destroyed || !player.connection) return;
     if (!player.nowPlayingMessage) return;
 
-    try {
-        const prepCard = createNowPlayingCard(player, track, { isPreparing: true, statusText: 'กำลังเตรียมสตรีมเสียง...' });
-        await player.nowPlayingMessage.edit(prepCard).catch(() => {});
-    } catch {}
+    if (player._prepareCardTimer) {
+        clearTimeout(player._prepareCardTimer);
+        player._prepareCardTimer = null;
+    }
+
+    const seq = (player._cardSeq = (player._cardSeq || 0) + 1);
+    player._prepareCardTimer = setTimeout(async () => {
+        player._prepareCardTimer = null;
+        if (!player || player._destroyed || !player.connection || !player.nowPlayingMessage) return;
+        if (player._cardSeq !== seq || !player._starting) return;
+
+        try {
+            const prepCard = createNowPlayingCard(player, track, { isPreparing: true, statusText: 'กำลังเตรียมสตรีมเสียง...' });
+            const editPromise = player.nowPlayingMessage.edit(prepCard).catch(() => {});
+            player._pendingCardEdit = editPromise;
+            await editPromise;
+            if (player._pendingCardEdit === editPromise) {
+                player._pendingCardEdit = null;
+            }
+        } catch {}
+    }, 350);
+    if (player._prepareCardTimer.unref) player._prepareCardTimer.unref();
 });
 
 // Smart Auto-Reposition functions for Now Playing Card
@@ -166,6 +184,20 @@ function scheduleReposition(player) {
 kazagumo.on("playerStart", async (player, track) => {
     if (!player || player._destroyed || !player.connection) return;
     console.log(`[Player] 🎧 Now Playing: "${track?.title}" | Real Source: ${track?.realSource || (track?.uri?.includes('soundcloud.com') ? 'SoundCloud' : 'YouTube')}`);
+
+    // Cancel any queued preparing-card timer and bump sequence so stale edits can never overwrite Now Playing
+    if (player._prepareCardTimer) {
+        clearTimeout(player._prepareCardTimer);
+        player._prepareCardTimer = null;
+    }
+    const seq = (player._cardSeq = (player._cardSeq || 0) + 1);
+
+    // Wait for any in-flight preparing edit to finish before applying the final Now Playing edit
+    if (player._pendingCardEdit) {
+        try { await player._pendingCardEdit; } catch {}
+    }
+    if (!player || player._destroyed || !player.connection || player._cardSeq !== seq) return;
+
     if (!player.textId) return;
     const channel = client.channels.cache.get(player.textId);
     if (!channel) return;
@@ -240,6 +272,10 @@ kazagumo.on("playerEnd", (player, track) => {
 
 // Event เมื่อคิวหมด
 kazagumo.on("playerEmpty", player => {
+    if (player._prepareCardTimer) {
+        clearTimeout(player._prepareCardTimer);
+        player._prepareCardTimer = null;
+    }
     if (player._repositionTimeout) {
         clearTimeout(player._repositionTimeout);
         player._repositionTimeout = null;
