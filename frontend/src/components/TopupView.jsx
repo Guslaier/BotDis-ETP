@@ -375,28 +375,44 @@ export default function TopupView({ lang, onToast }) {
       {/* --- DYNAMIC LAUNCH CAMPAIGN ANNOUNCEMENT BANNER --- */}
       {activeCampaign && (
         <div style={{
-          marginBottom: 22,
-          padding: '18px 22px',
-          borderRadius: 14,
-          background: '#0C1418',
-          border: '1px solid rgba(16, 185, 129, 0.32)',
-          position: 'relative'
+          marginBottom: 32,
+          padding: '24px 28px',
+          borderRadius: 20,
+          background: 'linear-gradient(135deg, rgba(0, 255, 136, 0.12) 0%, rgba(10, 15, 25, 0.95) 100%)',
+          border: '1px solid rgba(0, 255, 136, 0.4)',
+          boxShadow: '0 12px 40px rgba(0, 255, 136, 0.12)',
+          position: 'relative',
+          overflow: 'hidden'
         }}>
+          {/* Ambient Glow */}
+          <div style={{
+            position: 'absolute',
+            top: -40,
+            right: -40,
+            width: 180,
+            height: 180,
+            borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(0, 255, 136, 0.25) 0%, transparent 70%)',
+            pointerEvents: 'none'
+          }} />
+
           {/* Top Pill Row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
             <div style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 6,
-              padding: '3px 10px',
-              borderRadius: 6,
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.32)',
-              color: '#34D399',
-              fontSize: 11.5,
-              fontWeight: 700
+              gap: 8,
+              padding: '6px 14px',
+              borderRadius: 999,
+              background: 'rgba(0, 255, 136, 0.18)',
+              border: '1px solid var(--slime-green)',
+              color: 'var(--slime-green)',
+              fontSize: 12,
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase'
             }}>
-              <span>{activeCampaign.announcement?.badgeText || 'BETA LAUNCH'}</span>
+              <span>{activeCampaign.announcement?.badgeText || '✦ BETA LAUNCH'}</span>
             </div>
 
             {activeCampaign.announcement?.showCountdown !== false && activeCampaign.endsAt && (
@@ -478,60 +494,137 @@ export default function TopupView({ lang, onToast }) {
         </div>
       )}
 
-      {/* 1. COMPACT PORTAL HEADER */}
+      {/* 1. HERO SOUNDSTAGE HEADER */}
       <section style={{
-        padding: '12px 0 22px',
-        marginBottom: 6,
-        borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 16
+        textAlign: 'center',
+        padding: '8rem 20px',
+        position: 'relative',
+        overflow: 'hidden',
+        marginBottom: 8
       }}>
-        <div style={{ maxWidth: 640 }}>
-          <h1 style={{
-            fontSize: 'clamp(1.5rem, 3vw, 2.1rem)',
-            fontWeight: 700,
-            letterSpacing: '-0.025em',
-            lineHeight: 1.2,
-            color: '#F8FAFC',
-            margin: '0 0 8px 0'
-          }}>
-            {lang === 'th'
-              ? 'ปลดล็อกเสียงคมชัดระดับ HQ ให้ทั้งเซิร์ฟเวอร์'
-              : 'Upgrade to HQ Audio for Your Server'}
-          </h1>
-          <p style={{
-            margin: 0,
-            color: 'var(--text-sub)',
-            fontSize: 14,
-            lineHeight: 1.55
-          }}>
-            {lang === 'th'
-              ? 'เลือกเซิร์ฟเวอร์และช่องทางสนับสนุนด้านล่าง ระบบเปิดสิทธิ์ 96 kbps, คิว 100 เพลง และ Autoplay ให้อัตโนมัติทั้งห้องเสียง'
-              : 'Select your server and support method below to unlock 96 kbps audio, a 100-track queue, and Autoplay server-wide.'}
-          </p>
+        {/* Ambient Studio Audio Frequency Waveform Background */}
+        <div style={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: 'min(760px, 96vw)',
+          height: 150,
+          pointerEvents: 'none',
+          opacity: 0.12,
+          zIndex: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 5
+        }}>
+          {[22, 38, 28, 54, 42, 70, 48, 34, 65, 84, 58, 92, 68, 80, 46, 62, 38, 74, 44, 58, 30, 46, 24].map((h, i) => (
+            <div
+              key={i}
+              style={{
+                flex: 1,
+                height: `${h}%`,
+                borderRadius: 2,
+                background: 'linear-gradient(180deg, var(--slime-green) 0%, rgba(0, 229, 255, 0.4) 60%, transparent 100%)'
+              }}
+            />
+          ))}
         </div>
 
-        <div style={{
-          display: 'inline-flex',
-          alignItems: 'baseline',
-          gap: 6,
-          padding: '8px 14px',
-          borderRadius: 10,
-          background: '#0C111C',
-          border: '1px solid rgba(255, 255, 255, 0.09)'
-        }}>
-          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>
-            {lang === 'th' ? 'อัตราสนับสนุน' : 'Rate'}
-          </span>
-          <span style={{ fontSize: 19, fontWeight: 700, color: '#34D399' }}>
-            {priceRate}
-          </span>
-          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>
-            {lang === 'th' ? 'บาท / 30 วัน' : 'THB / 30 days'}
-          </span>
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 7,
+            padding: '5px 16px',
+            borderRadius: 999,
+            background: 'rgba(0, 255, 135, 0.12)',
+            border: '1px solid rgba(0, 255, 135, 0.45)',
+            color: '#00FF88',
+            fontSize: 12,
+            fontWeight: 800,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            marginBottom: 16,
+            boxShadow: '0 0 16px rgba(0, 255, 135, 0.15)'
+          }}>
+            <span>{lang === 'th' ? '✦ GOOLIX สตรีมเสียงระดับ HQ' : '✦ GOOLIX High-Fidelity Audio Core'}</span>
+          </div>
+
+          <h1 style={{
+            fontSize: 'clamp(2rem, 4.5vw, 3.2rem)',
+            fontWeight: 800,
+            letterSpacing: '-0.03em',
+            lineHeight: 1.15,
+            color: '#FFFFFF',
+            margin: '0 0 12px 0'
+          }}>
+            {lang === 'th' ? (
+              <>
+                ปลดล็อกเสียงคมชัดระดับ <span style={{ color: 'var(--slime-green)' }}>HQ</span><br />
+                ให้ทุกคนในเซิร์ฟเวอร์ของคุณ
+              </>
+            ) : (
+              <>
+                Upgrade to <span style={{ color: 'var(--slime-green)' }}>HQ</span> Sound<br />
+                For Your Entire Community
+              </>
+            )}
+          </h1>
+
+          <p style={{
+            maxWidth: 680,
+            margin: '0 auto 18px',
+            color: '#F1F5F9',
+            fontSize: 'clamp(14px, 2vw, 15.5px)',
+            fontWeight: 500,
+            lineHeight: 1.65,
+            letterSpacing: '-0.01em'
+          }}>
+            {lang === 'th'
+              ? 'สมาชิกทุกคนในห้องเสียงฟังเสียงคุณภาพสูงทันที ฟังเพลงคุณภาพสูงต่อเนื่องยาวนาน เพียงร่วมสนับสนุนค่าบริการเซิร์ฟเวอร์'
+              : 'Instant high-quality audio for everyone in your voice channel with continuous high-fidelity listening, simply by supporting server infrastructure.'}
+          </p>
+
+          {/* Understated Feature Strip */}
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            fontSize: 12,
+            color: '#E2E8F0',
+            padding: '7px 20px',
+            borderRadius: 999,
+            background: 'rgba(255, 255, 255, 0.05)',
+            border: '1px solid rgba(255, 255, 255, 0.12)'
+          }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <IconHeadphones size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>96 kbps HQ</span>
+            </div>
+            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <IconBolt size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Priority Fast Slot</span>
+            </div>
+            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <IconClock size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Extended Playback</span>
+            </div>
+            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <IconMusic size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>50-Track Queue</span>
+            </div>
+            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <IconSparkles size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Smart Autoplay</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -604,12 +697,27 @@ export default function TopupView({ lang, onToast }) {
         {/* LEFT COLUMN: TARGET GUILD (STEP 1) + BENEFIT COMPARISON */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           
-          {/* CARD 1: TARGET GUILD (STEP 1) */}
-          <div className="glass-panel" style={{ padding: '20px 22px', borderRadius: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <h2 style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', margin: 0, letterSpacing: '-0.01em' }}>
-                {lang === 'th' ? '1. เซิร์ฟเวอร์เป้าหมาย' : '1. Target Server'}
-              </h2>
+          {/* CARD 1: TARGET GUILD (STEP 01) */}
+          <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="terminal-badge">1</div>
+                <h2 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0, letterSpacing: '-0.01em' }}>
+                  {lang === 'th' ? 'เซิร์ฟเวอร์เป้าหมาย' : 'Target Guild'}
+                </h2>
+              </div>
+              <span style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                color: 'var(--slime-green)',
+                padding: '2px 9px',
+                borderRadius: 999,
+                border: '1px solid rgba(0, 255, 135, 0.3)',
+                background: 'rgba(0, 255, 135, 0.05)',
+                letterSpacing: '0.04em'
+              }}>
+                Step 01
+              </span>
             </div>
 
             <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px 0' }}>
@@ -835,27 +943,31 @@ export default function TopupView({ lang, onToast }) {
           </div>
 
           {/* CARD 2: BENEFIT COMPARISON */}
-          <div className="glass-panel" style={{ padding: '20px 22px', borderRadius: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14 }}>
+          <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
               <div>
-                <h3 style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', margin: 0 }}>
-                  {lang === 'th' ? 'เปรียบเทียบสิทธิประโยชน์' : 'Plan Comparison'}
-                </h3>
-                <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 3 }}>
-                  {lang === 'th' ? 'ปลดล็อกครั้งเดียว ใช้ได้ทุกคนในห้องเสียง' : 'Server-wide unlock for everyone in voice channel'}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <IconFlame size={17} style={{ color: 'var(--slime-green)' }} />
+                  <h3 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
+                    {lang === 'th' ? 'เปรียบเทียบสิทธิประโยชน์' : 'Tier Comparison Matrix'}
+                  </h3>
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-dim)', marginTop: 3 }}>
+                  {lang === 'th' ? 'สิทธิ์ระดับเซิร์ฟเวอร์ ปลดล็อกพร้อมกันทุกคนในห้องเสียง' : 'Server-wide unlock for everyone in voice channel'}
                 </div>
               </div>
               <span style={{
                 fontSize: 12,
-                fontWeight: 600,
-                color: '#34D399',
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                padding: '3px 10px',
-                borderRadius: 6,
+                fontWeight: 800,
+                color: 'var(--slime-green)',
+                background: 'rgba(0, 255, 135, 0.1)',
+                border: '1px solid rgba(0, 255, 135, 0.35)',
+                padding: '4px 12px',
+                borderRadius: 999,
+                letterSpacing: '0.02em',
                 whiteSpace: 'nowrap'
               }}>
-                {priceRate} {lang === 'th' ? 'บาท / 30 วัน' : 'THB / 30d'}
+                {priceRate} {lang === 'th' ? 'บาท / 30 วัน' : 'THB / 30 Days'}
               </span>
             </div>
 
@@ -919,26 +1031,26 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Column B: Supporter (Highlighted) */}
               <div style={{
-                background: 'rgba(16, 185, 129, 0.045)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                borderRadius: 10,
+                background: 'rgba(0, 255, 135, 0.04)',
+                border: '1px solid rgba(0, 255, 135, 0.4)',
+                borderRadius: 12,
                 padding: '16px',
                 position: 'relative'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 22, marginBottom: 14 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#34D399' }}>
-                    Supporter
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--slime-green)' }}>
+                    SUPPORTER
                   </div>
                   <span style={{
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: '#34D399',
-                    background: 'rgba(16, 185, 129, 0.14)',
-                    border: '1px solid rgba(16, 185, 129, 0.28)',
-                    padding: '2px 8px',
-                    borderRadius: 5
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    color: '#05070B',
+                    background: 'var(--slime-green)',
+                    padding: '2.5px 8px',
+                    borderRadius: 6,
+                    letterSpacing: '0.04em'
                   }}>
-                    {lang === 'th' ? 'แนะนำ' : 'Recommended'}
+                    RECOMMENDED
                   </span>
                 </div>
 
@@ -980,27 +1092,42 @@ export default function TopupView({ lang, onToast }) {
         </div>
 
         {/* RIGHT COLUMN: CHECKOUT TERMINAL (STEP 2) */}
-        <div className="glass-panel" style={{ padding: '20px 22px', borderRadius: 14, display: 'flex', flexDirection: 'column' }}>
+        <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18, display: 'flex', flexDirection: 'column' }}>
           
           {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <h2 style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', margin: 0, letterSpacing: '-0.01em' }}>
-              {lang === 'th' ? '2. ร่วมสมทบทุนค่าเซิร์ฟเวอร์' : '2. Server Support'}
-            </h2>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div className="terminal-badge">2</div>
+              <h2 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0, letterSpacing: '-0.01em' }}>
+                {lang === 'th' ? 'ร่วมสมทบทุนค่าเซิร์ฟเวอร์' : 'Infrastructure Donation'}
+              </h2>
+            </div>
+            <span style={{
+              fontSize: 10.5,
+              fontWeight: 700,
+              color: 'var(--slime-green)',
+              padding: '2px 9px',
+              borderRadius: 999,
+              border: '1px solid rgba(0, 255, 135, 0.3)',
+              background: 'rgba(0, 255, 135, 0.05)',
+              letterSpacing: '0.04em'
+            }}>
+              Step 02
+            </span>
           </div>
 
           <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px 0' }}>
-            {lang === 'th' ? 'สมทบทุนค่าเซิร์ฟเวอร์เพื่อเปิดใช้งานสิทธิ์ระดับเซิร์ฟเวอร์อัตโนมัติ (ไม่คืนเงินทุกกรณี)' : 'Contribute to server costs for automatic server-wide access (Non-refundable)'}
+            {lang === 'th' ? 'ร่วมสมทบทุนค่าใช้จ่ายด้านเซิร์ฟเวอร์เพื่อรับสิทธิ์ Priority Slot และสถานะ SUPPORTER (ไม่คืนเงินทุกกรณี)' : 'Contribute to server costs for Priority Slot & SUPPORTER status (Non-refundable)'}
           </p>
 
           {/* Segmented Form Tabs: TrueMoney Voucher | Promo Drop */}
           <div style={{
             display: 'flex',
-            gap: 4,
-            background: 'rgba(255, 255, 255, 0.035)',
+            gap: 8,
+            background: 'rgba(255, 255, 255, 0.04)',
             padding: 3,
-            borderRadius: 9,
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: 10,
+            border: '1px solid var(--border-subtle)',
             marginBottom: 18
           }}>
             <button
@@ -1008,22 +1135,23 @@ export default function TopupView({ lang, onToast }) {
               onClick={() => setFormTab('voucher')}
               style={{
                 flex: 1,
-                padding: '8px 12px',
-                borderRadius: 7,
-                border: '1px solid transparent',
-                background: formTab === 'voucher' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                color: formTab === 'voucher' ? '#FFFFFF' : 'var(--text-sub)',
-                fontWeight: formTab === 'voucher' ? 600 : 500,
+                padding: '9px 12px',
+                borderRadius: 8,
+                border: formTab === 'voucher' ? '1px solid rgba(0, 255, 135, 0.35)' : '1px solid transparent',
+                background: formTab === 'voucher' ? 'rgba(0, 255, 135, 0.12)' : 'transparent',
+                color: formTab === 'voucher' ? 'var(--slime-green)' : 'var(--text-sub)',
+                fontWeight: formTab === 'voucher' ? 700 : 500,
                 fontSize: 12.5,
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 7
+                gap: 7,
+                boxShadow: formTab === 'voucher' ? '0 2px 8px rgba(0, 255, 135, 0.2)' : 'none'
               }}
             >
-              <IconTrueMoneyVoucher size={17} />
+              <IconTrueMoneyVoucher size={18} />
               <span>{lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney Voucher'}</span>
             </button>
 
@@ -1032,11 +1160,11 @@ export default function TopupView({ lang, onToast }) {
               onClick={() => setFormTab('promo')}
               style={{
                 flex: 1,
-                padding: '8px 12px',
-                borderRadius: 7,
-                border: '1px solid transparent',
+                padding: '9px 12px',
+                borderRadius: 8,
+                border: formTab === 'promo' ? '1px solid rgba(255, 255, 255, 0.16)' : '1px solid transparent',
                 background: formTab === 'promo' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                color: formTab === 'promo' ? '#FFFFFF' : 'var(--text-sub)',
+                color: formTab === 'promo' ? '#FFF' : 'var(--text-sub)',
                 fontWeight: formTab === 'promo' ? 600 : 500,
                 fontSize: 12.5,
                 cursor: 'pointer',
@@ -1044,7 +1172,8 @@ export default function TopupView({ lang, onToast }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6
+                gap: 6,
+                boxShadow: formTab === 'promo' ? '0 2px 6px rgba(0, 0, 0, 0.35)' : 'none'
               }}
             >
               <IconGift size={14} />
@@ -1102,9 +1231,10 @@ export default function TopupView({ lang, onToast }) {
                       <div style={{
                         height: '100%',
                         width: `${potPercent}%`,
-                        background: '#10B981',
+                        background: 'linear-gradient(90deg, #00FF87, #60EFFF)',
                         borderRadius: 999,
-                        transition: 'width 0.4s ease'
+                        transition: 'width 0.4s ease',
+                        boxShadow: potBalance > 0 ? '0 0 10px rgba(0, 255, 135, 0.5)' : 'none'
                       }} />
                     </div>
 
