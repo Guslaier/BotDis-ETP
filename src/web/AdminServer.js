@@ -764,10 +764,27 @@ class AdminServer {
                     });
                 }
 
-                const subsList = Array.from(guildMap.values());
-                const campaigns = dbManager.get('campaigns') || {};
-
                 const allTx = dbManager.get('transactions') || {};
+                const supportByGuild = new Map();
+                for (const tx of Object.values(allTx)) {
+                    const gId = tx?.guildId;
+                    const amt = Number(tx?.amountBaht ?? tx?.amount ?? 0) || 0;
+                    if (!gId || gId === 'SYSTEM' || tx?.isSandbox || amt <= 0) continue;
+                    const prev = supportByGuild.get(gId) || { total: 0, count: 0 };
+                    prev.total += amt;
+                    prev.count += 1;
+                    supportByGuild.set(gId, prev);
+                }
+
+                const subsList = Array.from(guildMap.values()).map((entry) => {
+                    const agg = supportByGuild.get(entry.guildId);
+                    return {
+                        ...entry,
+                        totalSupportBaht: agg ? agg.total : (Number(entry.cumulativePaidBaht) || 0),
+                        supportTxCount: agg ? agg.count : 0
+                    };
+                });
+                const campaigns = dbManager.get('campaigns') || {};
                 const nowMs = Date.now();
                 const startOfToday = new Date(nowMs);
                 startOfToday.setHours(0, 0, 0, 0);

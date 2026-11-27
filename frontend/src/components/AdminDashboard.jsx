@@ -10,6 +10,10 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
 
   // Search & Filter
   const [guildSearch, setGuildSearch] = useState('');
+  const [guildStatusFilter, setGuildStatusFilter] = useState('ALL');
+  const [guildSortBy, setGuildSortBy] = useState('support_desc');
+  const [guildPage, setGuildPage] = useState(1);
+  const [guildPageSize, setGuildPageSize] = useState(15);
   const [nodeSearchTerm, setNodeSearchTerm] = useState('');
   const [txSearch, setTxSearch] = useState('');
   const [txActionFilter, setTxActionFilter] = useState('ALL');
@@ -1739,145 +1743,429 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
       )}
 
       {/* --- TAB 3: GUILD SUBSCRIPTIONS & COMPENSATION --- */}
-      {activeSubTab === 'guilds' && (
-        <div className="glass-panel fade-in" style={{ padding: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <IconShield size={16} style={{ color: 'var(--slime-green)' }} />
-              <span>{lang === 'th' ? 'จัดการวันใช้งานเซิร์ฟเวอร์ (Subscriptions)' : 'Guild Subscriptions'}</span>
-            </h3>
-            <div style={{ width: 260 }}>
-              <input
-                type="text"
-                placeholder={lang === 'th' ? 'ค้นหาชื่อ หรือ Guild ID...' : 'Search guild...'}
-                value={guildSearch}
-                onChange={(e) => setGuildSearch(e.target.value)}
-                style={{ padding: '6px 12px', fontSize: 12 }}
-              />
+      {activeSubTab === 'guilds' && (() => {
+        const allGuilds = data?.guilds || [];
+        const nowMs = Date.now();
+        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+        const totalSupportAll = allGuilds.reduce((sum, g) => sum + (Number(g.totalSupportBaht) || 0), 0);
+        const supporterCount = allGuilds.filter(g => g.isSupporter && !g.isBanned).length;
+        const bannedCount = allGuilds.filter(g => g.isBanned).length;
+        const freeCount = allGuilds.filter(g => !g.isSupporter && !g.isBanned).length;
+
+        const searchTerm = guildSearch.trim().toLowerCase();
+        const filteredList = allGuilds.filter((g) => {
+          if (guildStatusFilter === 'SUPPORTER' && !(g.isSupporter && !g.isBanned)) return false;
+          if (guildStatusFilter === 'FREE' && (g.isSupporter || g.isBanned)) return false;
+          if (guildStatusFilter === 'BANNED' && !g.isBanned) return false;
+          if (guildStatusFilter === 'EXPIRING') {
+            if (!g.isSupporter || !g.expiresAt || g.expiresAt <= nowMs || g.expiresAt - nowMs > sevenDaysMs) {
+              return false;
+            }
+          }
+
+          if (searchTerm) {
+            const hay = `${g.guildName || ''} ${g.guildId || ''} ${g.referralCode || ''}`.toLowerCase();
+            if (!hay.includes(searchTerm)) return false;
+          }
+          return true;
+        });
+
+        const sortedList = [...filteredList].sort((a, b) => {
+          const supA = Number(a.totalSupportBaht) || 0;
+          const supB = Number(b.totalSupportBaht) || 0;
+          const expA = a.expiresAt && a.expiresAt > nowMs ? a.expiresAt : 0;
+          const expB = b.expiresAt && b.expiresAt > nowMs ? b.expiresAt : 0;
+          const nameA = (a.guildName || a.guildId || '').toLowerCase();
+          const nameB = (b.guildName || b.guildId || '').toLowerCase();
+
+          switch (guildSortBy) {
+            case 'support_desc':
+              return supB - supA || expB - expA || nameA.localeCompare(nameB);
+            case 'support_asc':
+              return supA - supB || expB - expA || nameA.localeCompare(nameB);
+            case 'expiry_desc':
+              return expB - expA || supB - supA || nameA.localeCompare(nameB);
+            case 'expiry_asc':
+              return (expA || Number.MAX_SAFE_INTEGER) - (expB || Number.MAX_SAFE_INTEGER) || supB - supA;
+            case 'name_asc':
+              return nameA.localeCompare(nameB);
+            case 'name_desc':
+              return nameB.localeCompare(nameA);
+            default:
+              return 0;
+          }
+        });
+
+        const totalFiltered = sortedList.length;
+        const totalPages = Math.max(1, Math.ceil(totalFiltered / guildPageSize));
+        const safePage = Math.min(Math.max(1, guildPage), totalPages);
+        const startIndex = (safePage - 1) * guildPageSize;
+        const pagedGuilds = sortedList.slice(startIndex, startIndex + guildPageSize);
+        const filteredSupportTotal = sortedList.reduce((sum, g) => sum + (Number(g.totalSupportBaht) || 0), 0);
+
+        const toggleColumnSort = (ascKey, descKey) => {
+          setGuildSortBy(prev => (prev === descKey ? ascKey : descKey));
+          setGuildPage(1);
+        };
+
+        return (
+          <div className="glass-panel fade-in" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 12 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <IconShield size={16} style={{ color: 'var(--slime-green)' }} />
+                <span>{lang === 'th' ? 'จัดการวันใช้งานเซิร์ฟเวอร์ (Subscriptions)' : 'Guild Subscriptions'}</span>
+              </h3>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
+                {lang === 'th'
+                  ? `ทั้งหมด ${allGuilds.length} เซิร์ฟเวอร์ • Supporter ${supporterCount} • Free ${freeCount}${bannedCount > 0 ? ` • Banned ${bannedCount}` : ''}`
+                  : `Total ${allGuilds.length} • Supporter ${supporterCount} • Free ${freeCount}${bannedCount > 0 ? ` • Banned ${bannedCount}` : ''}`}
+              </div>
+            </div>
+
+            {/* Summary Metrics */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: 10,
+              marginBottom: 14
+            }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0, 255, 135, 0.06)', border: '1px solid rgba(0, 255, 135, 0.2)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอด Support รวมทั้งหมด' : 'Total Support'}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--slime-green)', marginTop: 2 }}>
+                  {totalSupportAll.toLocaleString()} ฿
+                </div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอดรวมตามตัวกรอง' : 'Filtered Support'}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8', marginTop: 2 }}>
+                  {filteredSupportTotal.toLocaleString()} ฿
+                </div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Supporter Active</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#FFF', marginTop: 2 }}>
+                  {supporterCount} <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-dim)' }}>/ {allGuilds.length}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter, Search, Sort & Page Size Bar */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ position: 'relative', flex: '1 1 230px', minWidth: 200 }}>
+                <IconSearch size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)', pointerEvents: 'none' }} />
+                <input
+                  type="text"
+                  placeholder={lang === 'th' ? 'ค้นหาชื่อเซิร์ฟเวอร์, Guild ID, รหัสชวน...' : 'Search guild, ID, referral...'}
+                  value={guildSearch}
+                  onChange={(e) => {
+                    setGuildSearch(e.target.value);
+                    setGuildPage(1);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px 8px 32px',
+                    fontSize: 12.5,
+                    borderRadius: 9,
+                    background: '#0B0F17',
+                    border: '1px solid var(--border-subtle)',
+                    color: '#FFF'
+                  }}
+                />
+              </div>
+
+              <select
+                value={guildStatusFilter}
+                onChange={(e) => {
+                  setGuildStatusFilter(e.target.value);
+                  setGuildPage(1);
+                }}
+                style={{
+                  width: 'auto',
+                  minWidth: 155,
+                  padding: '8px 12px',
+                  fontSize: 12.5,
+                  borderRadius: 9,
+                  background: '#0B0F17',
+                  border: '1px solid var(--border-subtle)',
+                  color: '#FFF',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="ALL">{lang === 'th' ? 'ทุกสถานะ' : 'All Statuses'}</option>
+                <option value="SUPPORTER">Supporter ({supporterCount})</option>
+                <option value="FREE">Free ({freeCount})</option>
+                <option value="EXPIRING">{lang === 'th' ? 'ใกล้หมดอายุ (<= 7 วัน)' : 'Expiring (<= 7d)'}</option>
+                <option value="BANNED">Banned ({bannedCount})</option>
+              </select>
+
+              <select
+                value={guildSortBy}
+                onChange={(e) => {
+                  setGuildSortBy(e.target.value);
+                  setGuildPage(1);
+                }}
+                style={{
+                  width: 'auto',
+                  minWidth: 190,
+                  padding: '8px 12px',
+                  fontSize: 12.5,
+                  borderRadius: 9,
+                  background: '#0B0F17',
+                  border: '1px solid var(--border-subtle)',
+                  color: '#FFF',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="support_desc">{lang === 'th' ? 'เรียง: ยอด Support มาก → น้อย' : 'Sort: Support High → Low'}</option>
+                <option value="support_asc">{lang === 'th' ? 'เรียง: ยอด Support น้อย → มาก' : 'Sort: Support Low → High'}</option>
+                <option value="expiry_desc">{lang === 'th' ? 'เรียง: วันคงเหลือ มาก → น้อย' : 'Sort: Days Left High → Low'}</option>
+                <option value="expiry_asc">{lang === 'th' ? 'เรียง: วันคงเหลือ น้อย → มาก' : 'Sort: Days Left Low → High'}</option>
+                <option value="name_asc">{lang === 'th' ? 'เรียง: ชื่อเซิร์ฟเวอร์ A → Z' : 'Sort: Name A → Z'}</option>
+                <option value="name_desc">{lang === 'th' ? 'เรียง: ชื่อเซิร์ฟเวอร์ Z → A' : 'Sort: Name Z → A'}</option>
+              </select>
+
+              <select
+                value={guildPageSize}
+                onChange={(e) => {
+                  setGuildPageSize(Number(e.target.value) || 15);
+                  setGuildPage(1);
+                }}
+                style={{
+                  width: 'auto',
+                  padding: '8px 10px',
+                  fontSize: 12.5,
+                  borderRadius: 9,
+                  background: '#0B0F17',
+                  border: '1px solid var(--border-subtle)',
+                  color: '#FFF',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value={15}>15 / {lang === 'th' ? 'หน้า' : 'page'}</option>
+                <option value={25}>25 / {lang === 'th' ? 'หน้า' : 'page'}</option>
+                <option value={50}>50 / {lang === 'th' ? 'หน้า' : 'page'}</option>
+              </select>
+
+              {(guildSearch || guildStatusFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setGuildSearch('');
+                    setGuildStatusFilter('ALL');
+                    setGuildPage(1);
+                  }}
+                >
+                  {lang === 'th' ? 'ล้างตัวกรอง' : 'Reset'}
+                </button>
+              )}
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table className="custom-table">
+                <thead>
+                  <tr>
+                    <th
+                      onClick={() => toggleColumnSort('name_asc', 'name_desc')}
+                      style={{ cursor: 'pointer', userSelect: 'none' }}
+                    >
+                      {lang === 'th' ? 'ชื่อเซิร์ฟเวอร์' : 'Guild Name'}{' '}
+                      {guildSortBy === 'name_asc' ? '↑' : guildSortBy === 'name_desc' ? '↓' : ''}
+                    </th>
+                    <th>{lang === 'th' ? 'สถานะ' : 'Status'}</th>
+                    <th
+                      onClick={() => toggleColumnSort('support_asc', 'support_desc')}
+                      style={{ cursor: 'pointer', userSelect: 'none' }}
+                    >
+                      {lang === 'th' ? 'ยอด Support รวม' : 'Total Support'}{' '}
+                      {guildSortBy === 'support_asc' ? '↑' : guildSortBy === 'support_desc' ? '↓' : ''}
+                    </th>
+                    <th
+                      onClick={() => toggleColumnSort('expiry_asc', 'expiry_desc')}
+                      style={{ cursor: 'pointer', userSelect: 'none' }}
+                    >
+                      {lang === 'th' ? 'วันหมดอายุ' : 'Expiry'}{' '}
+                      {guildSortBy === 'expiry_asc' ? '↑' : guildSortBy === 'expiry_desc' ? '↓' : ''}
+                    </th>
+                    <th>{lang === 'th' ? 'รหัสชวน' : 'Referral'}</th>
+                    <th>{lang === 'th' ? 'ชดเชยวัน' : 'Adjust Days'}</th>
+                    <th>{lang === 'th' ? 'การจัดการ' : 'Action'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedGuilds.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '28px 12px', color: 'var(--text-dim)', fontSize: 13 }}>
+                        {lang === 'th' ? 'ไม่พบเซิร์ฟเวอร์ที่ตรงกับตัวกรอง' : 'No matching guilds'}
+                      </td>
+                    </tr>
+                  ) : pagedGuilds.map(g => {
+                    const supportAmt = Number(g.totalSupportBaht) || 0;
+                    return (
+                      <tr key={g.guildId}>
+                        <td>
+                          <div style={{ fontWeight: 700, color: '#FFF' }}>{g.guildName}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-dim)', fontFamily: 'monospace' }}>ID: {g.guildId}</div>
+                        </td>
+                        <td>
+                          {g.isBanned ? (
+                            <span style={{ color: 'var(--danger)', fontWeight: 700, fontSize: 11 }}>BANNED</span>
+                          ) : g.isSupporter ? (
+                            <span className="slime-badge" style={{ fontSize: 10 }}>SUPPORTER</span>
+                          ) : (
+                            <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>FREE</span>
+                          )}
+                        </td>
+                        <td style={{ fontWeight: 700, whiteSpace: 'nowrap', color: supportAmt > 0 ? 'var(--slime-green)' : 'var(--text-dim)' }}>
+                          {supportAmt > 0 ? `${supportAmt.toLocaleString()} ฿` : '—'}
+                          {(g.supportTxCount || 0) > 0 && (
+                            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--text-dim)' }}>
+                              {g.supportTxCount} {lang === 'th' ? 'ครั้ง' : 'tx'}
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                          {g.expiresAt && g.expiresAt > nowMs ? (
+                            <span>{new Date(g.expiresAt).toLocaleDateString('th-TH')} ({Math.ceil((g.expiresAt - nowMs) / (1000 * 60 * 60 * 24))} {lang === 'th' ? 'วัน' : 'd'})</span>
+                          ) : (
+                            <span style={{ color: 'var(--text-dim)' }}>-</span>
+                          )}
+                        </td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12 }}>
+                          {g.referralCode || '-'}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                            <button
+                              onClick={() => handleAdjustGuildDays(g.guildId, 7)}
+                              className="btn btn-sm"
+                              style={{ padding: '3px 7px', fontSize: 11 }}
+                              title={lang === 'th' ? 'เพิ่ม 7 วันทันที' : 'Add 7 days'}
+                            >
+                              +7d
+                            </button>
+                            <button
+                              onClick={() => handleAdjustGuildDays(g.guildId, 30)}
+                              className="btn btn-sm btn-primary"
+                              style={{ padding: '3px 7px', fontSize: 11 }}
+                              title={lang === 'th' ? 'เพิ่ม 30 วันทันที' : 'Add 30 days'}
+                            >
+                              +30d
+                            </button>
+                            <button
+                              onClick={() => {
+                                setAdjustDaysModal(g);
+                                setAdjustMode('offset');
+                                setAdjustType('add');
+                                setAdjustDaysValue(7);
+                                setAdjustReason('');
+                                setAdjustDateValue(g.expiresAt && g.expiresAt > nowMs ? new Date(g.expiresAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
+                              }}
+                              className="btn btn-sm"
+                              style={{
+                                padding: '3px 8px',
+                                fontSize: 11,
+                                background: 'rgba(0, 210, 255, 0.12)',
+                                border: '1px solid var(--accent-blue)',
+                                color: 'var(--accent-blue)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3
+                              }}
+                              title={lang === 'th' ? 'ปรับแต่งวันใช้งานแบบกำหนดเอง (เพิ่ม/หักวัน หรือกำหนดวันที่)' : 'Custom adjustment (Add/Deduct/Set Date)'}
+                            >
+                              <IconAdjustments size={11} />
+                              <span>{lang === 'th' ? 'กำหนดเอง' : 'Custom'}</span>
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (confirm(lang === 'th' ? `ยืนยันรีเซ็ตวันใช้งานของ ${g.guildName} เป็น FREE?` : `Reset ${g.guildName} to FREE?`)) {
+                                  handleResetGuild(g.guildId);
+                                }
+                              }}
+                              className="btn btn-sm btn-danger"
+                              style={{ padding: '3px 7px', fontSize: 11 }}
+                              title={lang === 'th' ? 'รีเซ็ตสถานะเป็น FREE ทันที' : 'Reset to FREE'}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          {g.isBanned ? (
+                            <button
+                              onClick={() => handleUnbanGuild(g.guildId)}
+                              className="btn btn-sm btn-primary"
+                              style={{ padding: '3px 8px', fontSize: 11 }}
+                            >
+                              Unban
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => setBanModal({ guildId: g.guildId, guildName: g.guildName })}
+                              className="btn btn-sm btn-danger"
+                              style={{ padding: '3px 8px', fontSize: 11 }}
+                            >
+                              Ban
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Footer */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid var(--border-subtle)',
+              fontSize: 12,
+              color: 'var(--text-sub)'
+            }}>
+              <div>
+                {totalFiltered === 0
+                  ? (lang === 'th' ? '0 เซิร์ฟเวอร์' : '0 guilds')
+                  : (lang === 'th'
+                    ? `แสดง ${startIndex + 1}–${Math.min(startIndex + guildPageSize, totalFiltered)} จาก ${totalFiltered} เซิร์ฟเวอร์`
+                    : `Showing ${startIndex + 1}–${Math.min(startIndex + guildPageSize, totalFiltered)} of ${totalFiltered} guilds`)}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={safePage <= 1}
+                  onClick={() => setGuildPage(p => Math.max(1, p - 1))}
+                  style={{ padding: '4px 10px' }}
+                >
+                  <IconChevronLeft size={14} />
+                </button>
+                <span style={{ padding: '0 8px', fontWeight: 600, color: '#FFF' }}>
+                  {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setGuildPage(p => Math.min(totalPages, p + 1))}
+                  style={{ padding: '4px 10px' }}
+                >
+                  <IconChevronRight size={14} />
+                </button>
+              </div>
             </div>
           </div>
-
-          <div style={{ overflowX: 'auto' }}>
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>{lang === 'th' ? 'ชื่อเซิร์ฟเวอร์' : 'Guild Name'}</th>
-                  <th>{lang === 'th' ? 'สถานะ' : 'Status'}</th>
-                  <th>{lang === 'th' ? 'วันหมดอายุ' : 'Expiry'}</th>
-                  <th>{lang === 'th' ? 'รหัสชวน' : 'Referral'}</th>
-                  <th>{lang === 'th' ? 'ชดเชยวัน' : 'Adjust Days'}</th>
-                  <th>{lang === 'th' ? 'การจัดการ' : 'Action'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredGuilds.map(g => (
-                  <tr key={g.guildId}>
-                    <td>
-                      <div style={{ fontWeight: 700, color: '#FFF' }}>{g.guildName}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>ID: {g.guildId}</div>
-                    </td>
-                    <td>
-                      {g.isBanned ? (
-                        <span style={{ color: 'var(--danger)', fontWeight: 700, fontSize: 11 }}>BANNED</span>
-                      ) : g.isSupporter ? (
-                        <span className="slime-badge" style={{ fontSize: 10 }}>SUPPORTER</span>
-                      ) : (
-                        <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>FREE</span>
-                      )}
-                    </td>
-                    <td style={{ fontSize: 12 }}>
-                      {g.expiresAt && g.expiresAt > Date.now() ? (
-                        <span>{new Date(g.expiresAt).toLocaleDateString('th-TH')} ({Math.ceil((g.expiresAt - Date.now()) / (1000 * 60 * 60 * 24))} วัน)</span>
-                      ) : (
-                        <span style={{ color: 'var(--text-dim)' }}>-</span>
-                      )}
-                    </td>
-                    <td style={{ fontFamily: 'monospace', fontSize: 12 }}>
-                      {g.referralCode || '-'}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                        <button
-                          onClick={() => handleAdjustGuildDays(g.guildId, 7)}
-                          className="btn btn-sm"
-                          style={{ padding: '3px 7px', fontSize: 11 }}
-                          title={lang === 'th' ? 'เพิ่ม 7 วันทันที' : 'Add 7 days'}
-                        >
-                          +7d
-                        </button>
-                        <button
-                          onClick={() => handleAdjustGuildDays(g.guildId, 30)}
-                          className="btn btn-sm btn-primary"
-                          style={{ padding: '3px 7px', fontSize: 11 }}
-                          title={lang === 'th' ? 'เพิ่ม 30 วันทันที' : 'Add 30 days'}
-                        >
-                          +30d
-                        </button>
-                        <button
-                          onClick={() => {
-                            setAdjustDaysModal(g);
-                            setAdjustMode('offset');
-                            setAdjustType('add');
-                            setAdjustDaysValue(7);
-                            setAdjustReason('');
-                            setAdjustDateValue(g.expiresAt && g.expiresAt > Date.now() ? new Date(g.expiresAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
-                          }}
-                          className="btn btn-sm"
-                          style={{
-                            padding: '3px 8px',
-                            fontSize: 11,
-                            background: 'rgba(0, 210, 255, 0.12)',
-                            border: '1px solid var(--accent-blue)',
-                            color: 'var(--accent-blue)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 3
-                          }}
-                          title={lang === 'th' ? 'ปรับแต่งวันใช้งานแบบกำหนดเอง (เพิ่ม/หักวัน หรือกำหนดวันที่)' : 'Custom adjustment (Add/Deduct/Set Date)'}
-                        >
-                          <IconAdjustments size={11} />
-                          <span>{lang === 'th' ? 'กำหนดเอง' : 'Custom'}</span>
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (confirm(lang === 'th' ? `ยืนยันรีเซ็ตวันใช้งานของ ${g.guildName} เป็น FREE?` : `Reset ${g.guildName} to FREE?`)) {
-                              handleResetGuild(g.guildId);
-                            }
-                          }}
-                          className="btn btn-sm btn-danger"
-                          style={{ padding: '3px 7px', fontSize: 11 }}
-                          title={lang === 'th' ? 'รีเซ็ตสถานะเป็น FREE ทันที' : 'Reset to FREE'}
-                        >
-                          Reset
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      {g.isBanned ? (
-                        <button
-                          onClick={() => handleUnbanGuild(g.guildId)}
-                          className="btn btn-sm btn-primary"
-                          style={{ padding: '3px 8px', fontSize: 11 }}
-                        >
-                          Unban
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => setBanModal({ guildId: g.guildId, guildName: g.guildName })}
-                          className="btn btn-sm btn-danger"
-                          style={{ padding: '3px 8px', fontSize: 11 }}
-                        >
-                          Ban
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* --- TAB: DYNAMIC EVENTS & SYSTEM CAMPAIGNS --- */}
       {activeSubTab === 'campaigns' && (() => {
