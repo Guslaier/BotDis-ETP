@@ -1433,16 +1433,31 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                     {(() => {
                       const totalCap = selectedNode.maxRooms || (selectedNode.id === 'local-0' ? (data?.config?.maxTotalStreams ?? 4) : 15);
                       const freeCap = selectedNode.maxFreeRooms !== undefined ? selectedNode.maxFreeRooms : totalCap;
+                      const freeUsed = isOffline ? 0 : (selectedNode.activeFreeRooms || 0);
+                      const vipUsed = isOffline ? 0 : (selectedNode.activeSupporterRooms || 0);
                       const reservedVip = Math.max(0, totalCap - freeCap);
+                      const vipBorrowed = Math.max(0, vipUsed - reservedVip);
 
                       return (
                         <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--text-sub)', margin: '2px 0 6px', flexWrap: 'wrap' }}>
-                          <span>Free: <strong style={{ color: 'var(--slime-green)' }}>{selectedNode.activeFreeRooms || 0}/{freeCap}</strong></span>
-                          <span>VIP: <strong style={{ color: 'var(--cyber-pink)' }}>{selectedNode.activeSupporterRooms || 0}/{totalCap}</strong>
-                            <span style={{ fontSize: 10.5, color: reservedVip > 0 ? 'var(--cyber-pink)' : 'var(--text-dim)', marginLeft: 4 }}>
-                              ({reservedVip > 0 ? `${lang === 'th' ? 'สำรอง' : 'Lock'} ${reservedVip}` : (lang === 'th' ? 'แชร์รวม' : 'Shared')})
+                          <span>Free: <strong style={{ color: 'var(--slime-green)' }}>{freeUsed}/{freeCap}</strong></span>
+                          {reservedVip > 0 ? (
+                            <span>
+                              VIP: <strong style={{ color: 'var(--cyber-pink)' }}>{vipUsed}/{vipBorrowed > 0 ? totalCap : reservedVip}</strong>
+                              {vipBorrowed > 0 && (
+                                <span style={{ fontSize: 10.5, color: 'var(--text-dim)', marginLeft: 4 }}>
+                                  (+{vipBorrowed} {lang === 'th' ? 'ใช้ช่องว่าง' : 'overflow'})
+                                </span>
+                              )}
                             </span>
-                          </span>
+                          ) : (
+                            <span>
+                              VIP: <strong style={{ color: 'var(--cyber-pink)' }}>{vipUsed}</strong>
+                              <span style={{ fontSize: 10.5, color: 'var(--text-dim)', marginLeft: 4 }}>
+                                ({lang === 'th' ? 'แชร์รวม' : 'Shared'})
+                              </span>
+                            </span>
+                          )}
                         </div>
                       );
                     })()}
