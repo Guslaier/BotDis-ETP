@@ -835,7 +835,7 @@ class AdminServer {
 
                 const transactions = normalizedAllTx
                     .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-                    .slice(0, 200);
+                    .slice(0, 500);
 
                 const transactionSummary = {
                     totalRevenue,

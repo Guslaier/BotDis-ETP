@@ -17,6 +17,9 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
   const [nodeSearchTerm, setNodeSearchTerm] = useState('');
   const [txSearch, setTxSearch] = useState('');
   const [txActionFilter, setTxActionFilter] = useState('ALL');
+  const [txSortBy, setTxSortBy] = useState('time_desc');
+  const [txPage, setTxPage] = useState(1);
+  const [txPageSize, setTxPageSize] = useState(20);
 
   // Modals
   const [banModal, setBanModal] = useState(null); // { guildId, guildName }
@@ -2924,6 +2927,42 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           0
         );
 
+        const sortedTx = [...filteredTx].sort((a, b) => {
+          const tsA = Number(a.timestamp || 0);
+          const tsB = Number(b.timestamp || 0);
+          const amtA = Number(a.amount ?? a.amountBaht ?? 0) || 0;
+          const amtB = Number(b.amount ?? b.amountBaht ?? 0) || 0;
+          const dayA = Number(a.daysAdded ?? a.addedDays ?? 0) || 0;
+          const dayB = Number(b.daysAdded ?? b.addedDays ?? 0) || 0;
+
+          switch (txSortBy) {
+            case 'time_asc':
+              return tsA - tsB;
+            case 'amount_desc':
+              return amtB - amtA || tsB - tsA;
+            case 'amount_asc':
+              return amtA - amtB || tsB - tsA;
+            case 'days_desc':
+              return dayB - dayA || tsB - tsA;
+            case 'days_asc':
+              return dayA - dayB || tsB - tsA;
+            case 'time_desc':
+            default:
+              return tsB - tsA;
+          }
+        });
+
+        const totalFilteredTx = sortedTx.length;
+        const txTotalPages = Math.max(1, Math.ceil(totalFilteredTx / txPageSize));
+        const safeTxPage = Math.min(Math.max(1, txPage), txTotalPages);
+        const txStartIndex = (safeTxPage - 1) * txPageSize;
+        const pagedTx = sortedTx.slice(txStartIndex, txStartIndex + txPageSize);
+
+        const toggleTxSort = (ascKey, descKey) => {
+          setTxSortBy(prev => (prev === descKey ? ascKey : descKey));
+          setTxPage(1);
+        };
+
         return (
           <div className="glass-panel fade-in" style={{ padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
@@ -2978,7 +3017,10 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 <input
                   type="text"
                   value={txSearch}
-                  onChange={(e) => setTxSearch(e.target.value)}
+                  onChange={(e) => {
+                    setTxSearch(e.target.value);
+                    setTxPage(1);
+                  }}
                   placeholder={lang === 'th' ? 'ค้นหาเซิร์ฟเวอร์, รหัสซอง/สลิป, ผู้ใช้, เหตุผล...' : 'Search guild, code, user, reason...'}
                   style={{
                     width: '100%',
@@ -2994,7 +3036,10 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
 
               <select
                 value={txActionFilter}
-                onChange={(e) => setTxActionFilter(e.target.value)}
+                onChange={(e) => {
+                  setTxActionFilter(e.target.value);
+                  setTxPage(1);
+                }}
                 style={{
                   width: 'auto',
                   minWidth: 180,
@@ -3017,6 +3062,54 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 <option value="SYSTEM_RESET">{lang === 'th' ? 'รีเซ็ตระบบ' : 'System Reset'}</option>
               </select>
 
+              <select
+                value={txSortBy}
+                onChange={(e) => {
+                  setTxSortBy(e.target.value);
+                  setTxPage(1);
+                }}
+                style={{
+                  width: 'auto',
+                  minWidth: 185,
+                  padding: '8px 12px',
+                  borderRadius: 9,
+                  background: '#0B0F17',
+                  border: '1px solid var(--border-subtle)',
+                  color: '#FFF',
+                  fontSize: 12.5,
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="time_desc">{lang === 'th' ? 'เรียง: ล่าสุด → เก่าสุด' : 'Sort: Newest → Oldest'}</option>
+                <option value="time_asc">{lang === 'th' ? 'เรียง: เก่าสุด → ล่าสุด' : 'Sort: Oldest → Newest'}</option>
+                <option value="amount_desc">{lang === 'th' ? 'เรียง: ยอดเงิน มาก → น้อย' : 'Sort: Amount High → Low'}</option>
+                <option value="amount_asc">{lang === 'th' ? 'เรียง: ยอดเงิน น้อย → มาก' : 'Sort: Amount Low → High'}</option>
+                <option value="days_desc">{lang === 'th' ? 'เรียง: วันใช้งาน มาก → น้อย' : 'Sort: Days High → Low'}</option>
+                <option value="days_asc">{lang === 'th' ? 'เรียง: วันใช้งาน น้อย → มาก' : 'Sort: Days Low → High'}</option>
+              </select>
+
+              <select
+                value={txPageSize}
+                onChange={(e) => {
+                  setTxPageSize(Number(e.target.value) || 20);
+                  setTxPage(1);
+                }}
+                style={{
+                  width: 'auto',
+                  padding: '8px 10px',
+                  borderRadius: 9,
+                  background: '#0B0F17',
+                  border: '1px solid var(--border-subtle)',
+                  color: '#FFF',
+                  fontSize: 12.5,
+                  cursor: 'pointer'
+                }}
+              >
+                <option value={20}>20 / {lang === 'th' ? 'หน้า' : 'page'}</option>
+                <option value={50}>50 / {lang === 'th' ? 'หน้า' : 'page'}</option>
+                <option value={100}>100 / {lang === 'th' ? 'หน้า' : 'page'}</option>
+              </select>
+
               {(txSearch || txActionFilter !== 'ALL') && (
                 <button
                   type="button"
@@ -3024,6 +3117,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                   onClick={() => {
                     setTxSearch('');
                     setTxActionFilter('ALL');
+                    setTxPage(1);
                   }}
                 >
                   {lang === 'th' ? 'ล้างตัวกรอง' : 'Reset'}
@@ -3031,27 +3125,45 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               )}
             </div>
 
-            <div style={{ overflowX: 'auto', maxHeight: 540, overflowY: 'auto' }}>
+            <div style={{ overflowX: 'auto' }}>
               <table className="custom-table">
                 <thead>
                   <tr>
-                    <th>{lang === 'th' ? 'วันเวลา' : 'Time'}</th>
+                    <th
+                      onClick={() => toggleTxSort('time_asc', 'time_desc')}
+                      style={{ cursor: 'pointer', userSelect: 'none' }}
+                    >
+                      {lang === 'th' ? 'วันเวลา' : 'Time'}{' '}
+                      {txSortBy === 'time_asc' ? '↑' : txSortBy === 'time_desc' ? '↓' : ''}
+                    </th>
                     <th>Action</th>
                     <th>{lang === 'th' ? 'เซิร์ฟเวอร์' : 'Guild'}</th>
-                    <th>{lang === 'th' ? 'ยอดที่เข้า' : 'Amount'}</th>
-                    <th>{lang === 'th' ? 'วันใช้งาน' : 'Days'}</th>
+                    <th
+                      onClick={() => toggleTxSort('amount_asc', 'amount_desc')}
+                      style={{ cursor: 'pointer', userSelect: 'none' }}
+                    >
+                      {lang === 'th' ? 'ยอดที่เข้า' : 'Amount'}{' '}
+                      {txSortBy === 'amount_asc' ? '↑' : txSortBy === 'amount_desc' ? '↓' : ''}
+                    </th>
+                    <th
+                      onClick={() => toggleTxSort('days_asc', 'days_desc')}
+                      style={{ cursor: 'pointer', userSelect: 'none' }}
+                    >
+                      {lang === 'th' ? 'วันใช้งาน' : 'Days'}{' '}
+                      {txSortBy === 'days_asc' ? '↑' : txSortBy === 'days_desc' ? '↓' : ''}
+                    </th>
                     <th>{lang === 'th' ? 'รหัส / รายละเอียด' : 'Ref / Details'}</th>
                     <th>{lang === 'th' ? 'ผู้ทำรายการ' : 'User'}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredTx.length === 0 ? (
+                  {pagedTx.length === 0 ? (
                     <tr>
                       <td colSpan={7} style={{ textAlign: 'center', padding: '28px 12px', color: 'var(--text-dim)', fontSize: 13 }}>
                         {lang === 'th' ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'No matching transactions'}
                       </td>
                     </tr>
-                  ) : filteredTx.map(tx => {
+                  ) : pagedTx.map(tx => {
                     const meta = getActionMeta(tx);
                     const amt = Number(tx.amount ?? tx.amountBaht ?? 0) || 0;
                     const days = Number(tx.daysAdded ?? tx.addedDays ?? 0) || 0;
@@ -3112,6 +3224,52 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* Pagination Footer */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+              marginTop: 14,
+              paddingTop: 12,
+              borderTop: '1px solid var(--border-subtle)',
+              fontSize: 12,
+              color: 'var(--text-sub)'
+            }}>
+              <div>
+                {totalFilteredTx === 0
+                  ? (lang === 'th' ? '0 รายการ' : '0 transactions')
+                  : (lang === 'th'
+                    ? `แสดง ${txStartIndex + 1}–${Math.min(txStartIndex + txPageSize, totalFilteredTx)} จาก ${totalFilteredTx} รายการ`
+                    : `Showing ${txStartIndex + 1}–${Math.min(txStartIndex + txPageSize, totalFilteredTx)} of ${totalFilteredTx} transactions`)}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={safeTxPage <= 1}
+                  onClick={() => setTxPage(p => Math.max(1, p - 1))}
+                  style={{ padding: '4px 10px' }}
+                >
+                  <IconChevronLeft size={14} />
+                </button>
+                <span style={{ padding: '0 8px', fontWeight: 600, color: '#FFF' }}>
+                  {safeTxPage} / {txTotalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={safeTxPage >= txTotalPages}
+                  onClick={() => setTxPage(p => Math.min(txTotalPages, p + 1))}
+                  style={{ padding: '4px 10px' }}
+                >
+                  <IconChevronRight size={14} />
+                </button>
+              </div>
             </div>
           </div>
         );
