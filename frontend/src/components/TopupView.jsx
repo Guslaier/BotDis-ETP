@@ -55,10 +55,11 @@ export default function TopupView({ lang, onToast }) {
   const [slipPreview, setSlipPreview] = useState('');
   const [submittingSlip, setSubmittingSlip] = useState(false);
 
-  const fetchPromptPayQr = async (amount = 29) => {
+  const fetchPromptPayQr = async (amount) => {
     setLoadingQr(true);
     try {
-      const res = await fetch(`/api/public/promptpay-qr?amount=${amount}`);
+      const url = amount ? `/api/public/promptpay-qr?amount=${amount}` : '/api/public/promptpay-qr';
+      const res = await fetch(url);
       const data = await res.json();
       if (data.success) {
         setPromptpayData(data);
@@ -71,17 +72,26 @@ export default function TopupView({ lang, onToast }) {
   };
 
   const [activeCampaign, setActiveCampaign] = useState(null);
+  const [publicConfig, setPublicConfig] = useState(null);
 
   const fetchActiveCampaign = async () => {
     try {
       const res = await fetch('/api/public/campaign/active');
       const data = await res.json();
+      if (data.success && data.config) {
+        setPublicConfig(data.config);
+        fetchPromptPayQr(data.config.price30Days);
+      } else {
+        fetchPromptPayQr();
+      }
       if (data.success && data.campaign && data.campaign.isActive) {
         setActiveCampaign(data.campaign);
       } else {
         setActiveCampaign(null);
       }
-    } catch {}
+    } catch {
+      fetchPromptPayQr();
+    }
   };
 
   const remainingDays = (guildData?.guild?.isSupporter && guildData?.guild?.expiresAt && guildData.guild.expiresAt > Date.now())
@@ -119,7 +129,6 @@ export default function TopupView({ lang, onToast }) {
     if (g) {
       verifyGuild(g, u);
     }
-    fetchPromptPayQr(29);
     fetchActiveCampaign();
   }, []);
 
@@ -288,8 +297,8 @@ export default function TopupView({ lang, onToast }) {
             'info',
             lang === 'th' ? 'สะสมยอดสำเร็จ!' : 'Deposit Accumulated!',
             lang === 'th'
-              ? `สะสมแล้ว ${data.currentBalance}/29 บาท (ขาดอีก ${data.neededBaht} บาท เพื่อปลดล็อก 30 วัน)`
-              : `Progress: ${data.currentBalance}/29 THB (needs ${data.neededBaht} THB more for 30 days)`
+              ? `สะสมแล้ว ${data.currentBalance}/${priceRate} บาท (ขาดอีก ${data.neededBaht} บาท เพื่อปลดล็อก 30 วัน)`
+              : `Progress: ${data.currentBalance}/${priceRate} THB (needs ${data.neededBaht} THB more for 30 days)`
           );
         }
         setVoucher('');
@@ -358,7 +367,7 @@ export default function TopupView({ lang, onToast }) {
     return `${days} ${lang === 'th' ? 'วัน' : 'days'} ${hours} ${lang === 'th' ? 'ชม.' : 'hrs'} (${new Date(timestamp).toLocaleDateString('th-TH')})`;
   };
 
-  const priceRate = guildData?.config?.price30Days ?? 29;
+  const priceRate = guildData?.config?.price30Days ?? publicConfig?.price30Days ?? 29;
 
   return (
     <div style={{ maxWidth: 1080, margin: '24px auto', padding: '0 18px' }} className="fade-in">
@@ -1176,11 +1185,11 @@ export default function TopupView({ lang, onToast }) {
           {formTab === 'voucher' ? (
             <form onSubmit={handleTopup} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
               
-              {/* Supporter Accumulation Pot (หลอดสะสมเศษซอง 29 บาท/เดือน) */}
+              {/* Supporter Accumulation Pot */}
               {(() => {
                 const potBalance = guildData?.guild?.balanceBaht || 0;
-                const potNeeded = Math.max(0, 29 - potBalance);
-                const potPercent = Math.min(100, Math.round((potBalance / 29) * 100));
+                const potNeeded = Math.max(0, priceRate - potBalance);
+                const potPercent = Math.min(100, Math.round((potBalance / Math.max(1, priceRate)) * 100));
                 return (
                   <div style={{
                     marginBottom: 14,
@@ -1206,7 +1215,7 @@ export default function TopupView({ lang, onToast }) {
                         borderRadius: 6,
                         border: '1px solid ' + (potBalance > 0 ? 'rgba(0, 255, 135, 0.3)' : 'rgba(255, 255, 255, 0.08)')
                       }}>
-                        {potBalance} / 29 {lang === 'th' ? 'บาท' : 'THB'}
+                        {potBalance} / {priceRate} {lang === 'th' ? 'บาท' : 'THB'}
                       </div>
                     </div>
 
@@ -1242,8 +1251,8 @@ export default function TopupView({ lang, onToast }) {
                       <span>
                         {guildData?.guild ? (
                           potBalance > 0
-                            ? (lang === 'th' ? `สะสมแล้ว ${potBalance}/29 บาท (ขาดอีก ${potNeeded} บาท เพื่อปลดล็อก 30 วัน)` : `Progress: ${potBalance}/29 THB (needs ${potNeeded} THB more)`)
-                            : (lang === 'th' ? 'สะสม 0/29 บาท (เติมซองขั้นต่ำ 10 บาทเพื่อเริ่มสะสม หรือส่ง 29-30 บาทเพื่อปลดล็อกทันที)' : '0/29 THB (send 10+ THB to start or 29-30 THB to unlock)')
+                            ? (lang === 'th' ? `สะสมแล้ว ${potBalance}/${priceRate} บาท (ขาดอีก ${potNeeded} บาท เพื่อปลดล็อก 30 วัน)` : `Progress: ${potBalance}/${priceRate} THB (needs ${potNeeded} THB more)`)
+                            : (lang === 'th' ? `สะสม 0/${priceRate} บาท (เติมซองขั้นต่ำ 10 บาทเพื่อเริ่มสะสม หรือส่ง ${priceRate} บาทเพื่อปลดล็อกทันที)` : `0/${priceRate} THB (send 10+ THB to start or ${priceRate} THB to unlock)`)
                         ) : (
                           lang === 'th' ? 'กรอก Guild ID ด้านบนเพื่อดูหลอดสะสมของเซิร์ฟเวอร์' : 'Enter Guild ID above to view server pot'
                         )}
@@ -1265,7 +1274,7 @@ export default function TopupView({ lang, onToast }) {
                       gap: 10
                     }}>
                       <span>{lang === 'th' ? '• รับซองขั้นต่ำ 10 บาท/ซอง' : '• Min voucher: 10 THB'}</span>
-                      <span>{lang === 'th' ? '• ครบ 29 บ. ปลดล็อก 30 วันทันที' : '• 29 THB unlocks 30 days'}</span>
+                      <span>{lang === 'th' ? `• ครบ ${priceRate} บ. ปลดล็อก 30 วันทันที` : `• ${priceRate} THB unlocks 30 days`}</span>
                       <span>{lang === 'th' ? '• เศษเงินยกยอดสะสมรอบหน้า' : '• Excess carried forward'}</span>
                       <span>{lang === 'th' ? '• ยอดสะสมมีอายุ 60 วัน' : '• Pot expires in 60 days'}</span>
                       <span style={{ width: '100%', color: '#94A3B8', marginTop: 2 }}>
@@ -1701,15 +1710,15 @@ export default function TopupView({ lang, onToast }) {
           {[
             {
               id: 'donation',
-              title: lang === 'th' ? '1. โมเดลการสนับสนุนและหลอดสะสมยอด (29 THB / 30 Days Pot)' : '1. 29 THB / 30 Days Supporter Pot Model',
-              preview: lang === 'th' ? 'ระบบสะสมยอด 29 บาท = 30 วัน (รับซอง TrueMoney ขั้นต่ำ 10 บาท สะสมครบ 29 บาท ปลดล็อกทันที)' : 'Accumulation pot: 29 THB = 30 Supporter days. Accepts TrueMoney vouchers (min 10 THB); unlocks every 29 THB reached.',
-              content: lang === 'th' ? 'ระบบกำหนดอัตราการสนับสนุนเซิร์ฟเวอร์ที่ 29 บาท ต่อระยะเวลา 30 วัน (สถานะ SUPPORTER) โดยรับผ่านลิงก์ซองของขวัญ TrueMoney (ขั้นต่ำ 10 บาท/ซอง) ผู้สนับสนุนสามารถส่งซองสะสมยอดได้เรื่อยๆ เมื่อยอดรวมแตะ 29 บาท ระบบจะเปิดสถานะ SUPPORTER 30 วันให้อัตโนมัติทันที และหากมีเงินเศษเกิน (เช่น ส่ง 30 บาท หรือ 60 บาท) ระบบจะเก็บเศษที่เหลือ (1 หรือ 2 บาท) ไว้ในหลอดสะสมสำหรับรอบถัดไป' : 'Server support operates on a fixed 29 THB / 30 days SUPPORTER threshold. Top-up via TrueMoney gift vouchers (minimum 10 THB per voucher). Progress accumulates in the server pot; every 29 THB unlocks 30 days immediately. Any excess (e.g. from 30 THB or 60 THB vouchers) is safely carried forward into the next billing cycle.'
+              title: lang === 'th' ? '1. โมเดลการสนับสนุนและหลอดสะสมยอด (Supporter Pot Model)' : '1. Supporter Pot & Cycle Model',
+              preview: lang === 'th' ? 'ระบบสะสมยอดตามอัตราที่กำหนดต่อรอบ 30 วัน (รับซอง TrueMoney ขั้นต่ำ 10 บาท สะสมครบยอดปลดล็อกทันที)' : 'Accumulation pot per 30-day cycle at the current portal rate (min 10 THB per voucher; unlocks immediately once target is reached).',
+              content: lang === 'th' ? 'ระบบกำหนดอัตราการสนับสนุนเซิร์ฟเวอร์ต่อระยะเวลา 30 วัน (สถานะ SUPPORTER) ตามอัตราที่แสดงบนหน้าเว็บไซต์ ณ ขณะนั้น โดยรับผ่านช่องทางที่ระบบรองรับ (ซองของขวัญ TrueMoney ขั้นต่ำ 10 บาท/ซอง หรือ PromptPay) ผู้สนับสนุนสามารถส่งยอดสะสมได้เรื่อยๆ เมื่อยอดรวมครบตามเกณฑ์ของรอบ ระบบจะเปิดสถานะ SUPPORTER 30 วันให้อัตโนมัติทันที และหากมีเงินส่วนเกิน ระบบจะเก็บยอดคงเหลือไว้ในหลอดสะสมสำหรับรอบถัดไป ทั้งนี้อัตราการสนับสนุนอาจมีการปรับเปลี่ยนตามต้นทุนเซิร์ฟเวอร์โดยยึดราคาที่แสดง ณ วันที่ทำรายการ' : 'Server support operates on a 30-day SUPPORTER cycle at the prevailing rate displayed on the portal at the time of contribution. Contributions accumulate in the server pot; once the current cycle target is reached, 30 days of SUPPORTER access unlock automatically and any excess balance carries forward to the next cycle. Rates may be adjusted according to infrastructure costs and apply to new transactions going forward.'
             },
             {
               id: 'nonrefundable',
               title: lang === 'th' ? '2. อายุของยอดสะสมและนโยบายไม่คืนเงิน (Pot Validity & Non-refundable)' : '2. Pot Validity & Non-refundable Policy',
-              preview: lang === 'th' ? 'ยอดสะสมที่ยังไม่ครบ 29 บาท มีอายุ 60 วันนับจากการเติมล่าสุด และขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี' : 'Unfinished pots expire after 60 days of inactivity. All contributions are strictly non-refundable.',
-              content: lang === 'th' ? 'ยอดเงินสะสมที่ยังไม่ครบ 29 บาท จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ YouTube)' : 'Pending balances below 29 THB expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'
+              preview: lang === 'th' ? 'ยอดสะสมที่ยังไม่ครบรอบมีอายุ 60 วันนับจากการเติมล่าสุด และขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี' : 'Unfinished pots expire after 60 days of inactivity. All contributions are strictly non-refundable.',
+              content: lang === 'th' ? 'ยอดเงินสะสมที่ยังไม่ครบตามเกณฑ์ปลดล็อกของรอบ จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ YouTube)' : 'Pending balances below the current cycle threshold expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'
             },
             {
               id: 'support',
@@ -1836,7 +1845,7 @@ export default function TopupView({ lang, onToast }) {
                   {lang === 'th' ? 'กรอกยอดเงิน ' : 'Enter amount '}
                   <strong style={{ color: 'var(--slime-green)' }}>{lang === 'th' ? 'ขั้นต่ำ 10 บาทขึ้นไป' : 'min 10 THB'}</strong>
                   <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
-                    {lang === 'th' ? '(เช่น 10, 20, 29, 30 หรือ 60 บาท — ระบบจะสะสมในหลอด เมื่อครบ 29 บาท ปลดล็อก 30 วันทันที เศษเงินที่เกินจะยกยอดสะสมต่อไป)' : '(e.g. 10, 20, 29, 30 or 60 THB — accumulates into pot; unlocks 30 days every 29 THB reached)'}
+                    {lang === 'th' ? `(เช่น 10, 20 หรือ ${priceRate} บาท — ระบบจะสะสมในหลอด เมื่อครบ ${priceRate} บาท ปลดล็อก 30 วันทันที เศษเงินที่เกินจะยกยอดสะสมต่อไป)` : `(e.g. 10, 20 or ${priceRate} THB — accumulates into pot; unlocks 30 days every ${priceRate} THB reached)`}
                   </div>
                 </div>
               </div>
@@ -1949,14 +1958,14 @@ export default function TopupView({ lang, onToast }) {
               <div>
                 <h4 style={{ margin: '0 0 8px 0', fontSize: 13.5, fontWeight: 700, color: '#FFF' }}>
                   {lang === 'th'
-                    ? '1. โมเดลการสนับสนุนและหลอดสะสมยอด (29 THB / 30 Days Supporter Pot Model)'
-                    : '1. 29 THB / 30 Days Supporter Pot Model'}
+                    ? '1. โมเดลการสนับสนุนและหลอดสะสมยอด (Supporter Pot Model)'
+                    : '1. Supporter Pot & Cycle Model'}
                 </h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 12 }}>
                   <div>
                     {lang === 'th'
-                      ? 'ระบบกำหนดอัตราการสนับสนุนเซิร์ฟเวอร์ที่ 29 บาท ต่อระยะเวลา 30 วัน (สถานะ SUPPORTER) โดยรับผ่านลิงก์ซองของขวัญ TrueMoney (ขั้นต่ำ 10 บาท/ซอง) ผู้สนับสนุนสามารถส่งซองสะสมยอดได้เรื่อยๆ เมื่อยอดรวมแตะ 29 บาท ระบบจะเปิดสถานะ SUPPORTER 30 วันให้อัตโนมัติทันที และหากมีเงินเศษเกิน (เช่น ส่ง 30 บาท หรือ 60 บาท) ระบบจะเก็บเศษที่เหลือ (1 หรือ 2 บาท) ไว้ในหลอดสะสมสำหรับรอบถัดไป'
-                      : 'Server support operates on a fixed 29 THB / 30 days SUPPORTER threshold. Top-up via TrueMoney gift vouchers (minimum 10 THB per voucher). Progress accumulates in the server pot; every 29 THB unlocks 30 days immediately. Any excess (e.g. from 30 THB or 60 THB vouchers) is safely carried forward into the next billing cycle.'}
+                      ? 'ระบบกำหนดอัตราการสนับสนุนเซิร์ฟเวอร์ต่อระยะเวลา 30 วัน (สถานะ SUPPORTER) ตามอัตราที่แสดงบนหน้าเว็บไซต์ ณ ขณะนั้น โดยรับผ่านช่องทางที่ระบบรองรับ (ซองของขวัญ TrueMoney ขั้นต่ำ 10 บาท/ซอง หรือ PromptPay) ผู้สนับสนุนสามารถส่งยอดสะสมได้เรื่อยๆ เมื่อยอดรวมครบตามเกณฑ์ของรอบ ระบบจะเปิดสถานะ SUPPORTER 30 วันให้อัตโนมัติทันที และหากมีเงินส่วนเกิน ระบบจะเก็บยอดคงเหลือไว้ในหลอดสะสมสำหรับรอบถัดไป ทั้งนี้อัตราการสนับสนุนอาจมีการปรับเปลี่ยนตามต้นทุนเซิร์ฟเวอร์โดยยึดราคาที่แสดง ณ วันที่ทำรายการ'
+                      : 'Server support operates on a 30-day SUPPORTER cycle at the prevailing rate displayed on the portal at the time of contribution. Contributions accumulate in the server pot; once the current cycle target is reached, 30 days of SUPPORTER access unlock automatically and any excess balance carries forward to the next cycle. Rates may be adjusted according to infrastructure costs and apply to new transactions going forward.'}
                   </div>
                 </div>
               </div>
@@ -1971,8 +1980,8 @@ export default function TopupView({ lang, onToast }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 12 }}>
                   <div>
                     {lang === 'th'
-                      ? 'ยอดเงินสะสมที่ยังไม่ครบ 29 บาท จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ YouTube)'
-                      : 'Pending balances below 29 THB expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'}
+                      ? 'ยอดเงินสะสมที่ยังไม่ครบตามเกณฑ์ปลดล็อกของรอบ จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ YouTube)'
+                      : 'Pending balances below the current cycle threshold expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'}
                   </div>
                 </div>
               </div>

@@ -436,11 +436,15 @@ class AdminServer {
         }
 
         if (pathname === '/api/public/campaign/active' && req.method === 'GET') {
-            const campaignManager = require('../campaigns/campaignManager');
             const activeCampaign = campaignManager.getActiveCampaign();
+            const config = subscriptionManager.getConfig();
             return this._sendJson(res, 200, {
                 success: true,
-                campaign: activeCampaign
+                campaign: activeCampaign,
+                config: {
+                    price30Days: config?.price30Days || 29,
+                    paymentMode: config?.paymentMode || 'sandbox'
+                }
             });
         }
 
@@ -479,7 +483,9 @@ class AdminServer {
 
         if (pathname === '/api/public/promptpay-qr' && req.method === 'GET') {
             const parsedUrl = url.parse(req.url, true);
-            const amount = parseFloat(parsedUrl.query.amount) || 29;
+            const config = subscriptionManager.getConfig();
+            const defaultPrice = config?.price30Days || 29;
+            const amount = parseFloat(parsedUrl.query.amount) || defaultPrice;
             const qrResult = await slipokGateway.getPromptPayQR(amount);
             return this._sendJson(res, 200, qrResult);
         }
