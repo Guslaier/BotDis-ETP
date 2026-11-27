@@ -1,7 +1,8 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { Client, GatewayIntentBits, Options, Collection, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, MessageFlags } = require('discord.js');
+const { Client, GatewayIntentBits, Options, Collection, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, MessageFlags, ActivityType } = require('discord.js');
+const pkg = require('./package.json');
 const QueueManager = require('./src/QueueManager');
 const cacheManager = require('./src/CacheManager');
 const { createNowPlayingCard, createPreparingCard } = require('./src/helpers/musicCardHelper');
@@ -302,6 +303,16 @@ client.on('clientReady', async () => {
         });
     }
 
+    // Set Listening presence status matching profile card
+    const botVersion = process.env.BOT_VERSION || pkg.version || '1.0.0';
+    client.user.setPresence({
+        status: 'online',
+        activities: [{
+            name: `/ghelp | V${botVersion}`,
+            type: ActivityType.Listening
+        }]
+    });
+
     // Clean old cache at startup and sweep periodically (uses CACHE_MAX_AGE_HOURS from .env)
     cacheManager.cleanOldCache(null, true);
     setInterval(() => {
@@ -310,8 +321,29 @@ client.on('clientReady', async () => {
     }, 15 * 60 * 1000).unref();
 
     try {
-        await client.application.commands.set(commandsData);
+        const registeredCmds = await client.application.commands.set(commandsData);
         console.log('✅ Successfully reloaded application (/) commands.');
+
+        // Auto-sync Bot Bio (Application Description) with clickable slash command pills
+        try {
+            const findCmd = (name) => registeredCmds?.find?.(c => c.name === name);
+            const helpCmd = findCmd('ghelp');
+            const playCmd = findCmd('gplay');
+            const donateCmd = findCmd('gdonate');
+            const helpTag = helpCmd ? `</ghelp:${helpCmd.id}>` : '`/ghelp`';
+            const playTag = playCmd ? `</gplay:${playCmd.id}>` : '`/gplay`';
+            const donateTag = donateCmd ? `</gdonate:${donateCmd.id}>` : '`/gdonate`';
+            const webUrl = `${subscriptionManager.getPublicWebUrl()}/`;
+            const targetBio = `บอทเพลงไทย ${helpTag} ${playTag}\nปลดล็อก Supporter: ${donateTag}\n${webUrl}`;
+
+            await client.application.fetch().catch(() => {});
+            if (client.application.description !== targetBio) {
+                await client.application.edit({ description: targetBio });
+                console.log('✅ Updated Bot Bio (Application Description) with clickable slash commands.');
+            }
+        } catch (bioErr) {
+            console.warn('[BotBio] Could not update application description:', bioErr.message);
+        }
 
         // Clean up lingering duplicate guild-level commands in parallel batches of 5 (avoids startup waterfall)
         const guildsArr = Array.from(client.guilds.cache.values());
