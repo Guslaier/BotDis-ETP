@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const CacheManager = require('./CacheManager');
 const settingsManager = require('./helpers/settingsManager');
 const subscriptionManager = require('./billing/subscriptionManager');
+const featureManager = require('./helpers/featureManager');
 
 class PlayerQueue extends Array {
     static get [Symbol.species]() {
@@ -125,18 +126,32 @@ class Player {
         this.enforceTierLimits();
     }
 
+    _isAutoplayAllowed() {
+        return Boolean(featureManager.checkAccess('autoplay', this.guildId)?.allowed);
+    }
+
+    setAutoplay(enabled) {
+        const next = Boolean(enabled) && this._isAutoplayAllowed();
+        this.autoplay = next;
+        settingsManager.setGuildAutoplay(this.guildId, next);
+        if (!next) {
+            this._preloadedAutoplayTrack = null;
+            if (this._autoplayPreloadTimer) {
+                clearTimeout(this._autoplayPreloadTimer);
+                this._autoplayPreloadTimer = null;
+            }
+        } else if (this.playing && this.queue.current && this.queue.length === 0 && !this._preloadedAutoplayTrack) {
+            this._scheduleAutoplayPreload(this.queue.current);
+        }
+        return this.autoplay;
+    }
+
     enforceTierLimits() {
         const isSupp = subscriptionManager.isSupporter(this.guildId);
+        if (this.autoplay && !this._isAutoplayAllowed()) {
+            this.setAutoplay(false);
+        }
         if (!isSupp) {
-            if (this.autoplay) {
-                this.autoplay = false;
-                settingsManager.setGuildAutoplay(this.guildId, false);
-                this._preloadedAutoplayTrack = null;
-                if (this._autoplayPreloadTimer) {
-                    clearTimeout(this._autoplayPreloadTimer);
-                    this._autoplayPreloadTimer = null;
-                }
-            }
             if (this.audioFilter && this.audioFilter !== 'off') {
                 this.audioFilter = 'off';
                 subscriptionManager.setGuildAudioFilter(this.guildId, 'off');
@@ -279,7 +294,7 @@ class Player {
                     this.queue.current = null;
                     this.manager.emit('playerEmpty', this);
                 }
-            } else if (this.autoplay && isSupp && (this._preloadedAutoplayTrack || referenceTrack)) {
+            } else if (this.autoplay && this._isAutoplayAllowed() && (this._preloadedAutoplayTrack || referenceTrack)) {
                 let nextTrack = this._preloadedAutoplayTrack;
                 this._preloadedAutoplayTrack = null;
 
@@ -507,6 +522,11 @@ class Player {
             break;
         }
 
+        if (!nextTrack && this.autoplay && this._isAutoplayAllowed() && this._preloadedAutoplayTrack) {
+            nextTrack = this._preloadedAutoplayTrack;
+            this._preloadedAutoplayTrack = null;
+        }
+
         this.queue.current = nextTrack;
 
         // Debounce actual playback start across 250ms to handle rapid clicking/spamming
@@ -524,12 +544,15 @@ class Player {
                 if (this.queue.current) {
                     await this.playTrack(this.queue.current);
                     resolve(true);
-                } else if (this.autoplay && isSupp) {
+                } else if (this.autoplay && this._isAutoplayAllowed()) {
                     const refTrack = this.queue.previous;
                     let autoTrack = this._preloadedAutoplayTrack;
                     this._preloadedAutoplayTrack = null;
                     if (!autoTrack && refTrack) {
+                        this._starting = true;
+                        this.manager.emit('playerPrepare', this, refTrack);
                         autoTrack = await this._findNextAutoplayTrack(refTrack);
+                        this._starting = false;
                     }
                     if (autoTrack && !this._destroyed && !this._isStopping) {
                         console.log(`[Player] Autoplay playing next: "${autoTrack.title}" (${autoTrack.uri})`);
@@ -691,11 +714,11 @@ class Player {
             this._autoplayPreloadTimer = null;
         }
 
-        if (this._destroyed || this._isStopping || !this.connection || !this.autoplay || !subscriptionManager.isSupporter(this.guildId) || this.queue.length > 0) return;
+        if (this._destroyed || this._isStopping || !this.connection || !this.autoplay || !this._isAutoplayAllowed() || this.queue.length > 0) return;
 
         // Pre-fetch next autoplay song in background 3 seconds after playback starts
         this._autoplayPreloadTimer = setTimeout(async () => {
-            if (this._destroyed || this._isStopping || !this.connection || !this.autoplay || !subscriptionManager.isSupporter(this.guildId) || this.queue.length > 0 || this._preloadedAutoplayTrack) return;
+            if (this._destroyed || this._isStopping || !this.connection || !this.autoplay || !this._isAutoplayAllowed() || this.queue.length > 0 || this._preloadedAutoplayTrack) return;
             try {
                 console.log(`[Player:Autoplay] Pre-fetching next song in background for: "${currentTrack.title}"`);
                 const track = await this._findNextAutoplayTrack(currentTrack);
@@ -777,9 +800,10 @@ class Player {
                 }
             }
 
-            // Filter out: current track, recently played tracks, tracks already in queue
+            // Filter out: live streams, current track, recently played tracks, tracks already in queue
             const isFresh = (t) => {
                 if (!t) return false;
+                if (t.isStream) return false;
                 if (t.identifier === lastTrack.identifier || t.uri === lastTrack.uri) return false;
                 if (t.identifier && this.playedHistory.has(t.identifier)) return false;
                 if (t.uri && this.playedHistory.has(t.uri)) return false;
@@ -787,8 +811,12 @@ class Player {
                 return true;
             };
 
-            const freshCandidates = candidates.filter(isFresh);
-            if (freshCandidates.length === 0) return null;
+            const freshAnyDuration = candidates.filter(isFresh);
+            if (freshAnyDuration.length === 0) return null;
+
+            // Prefer standard song lengths (<= 10 min) so 1-hour DJ mixes/compilations don't hijack Autoplay
+            const normalLength = freshAnyDuration.filter(t => !t.duration || t.duration <= 600);
+            const freshCandidates = normalLength.length > 0 ? normalLength : freshAnyDuration;
 
             // Prioritize different artist to preserve musical tone while preventing same artist repetition
             const lastArtist = this._extractArtistName(lastTrack);

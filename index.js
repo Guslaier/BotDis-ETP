@@ -524,8 +524,9 @@ client.on('interactionCreate', async interaction => {
                 }
                 player._lastSkipAction = now;
                 player.skip();
-                if (player.queue.current) {
-                    const prepCard = createNowPlayingCard(player, player.queue.current, { isPreparing: true, statusText: i18n.t(interaction.guildId, 'STATUS_SKIPPING') });
+                const previewTrack = player.queue.current || ((player.autoplay && player._isAutoplayAllowed && player._isAutoplayAllowed()) ? player.queue.previous : null);
+                if (previewTrack) {
+                    const prepCard = createNowPlayingCard(player, previewTrack, { isPreparing: true, statusText: i18n.t(interaction.guildId, 'STATUS_SKIPPING') });
                     try {
                         return await interaction.update(prepCard);
                     } catch {}
@@ -551,9 +552,7 @@ client.on('interactionCreate', async interaction => {
             case 'music_autoplay': {
                 const autoplayAccess = featureManager.checkAccess('autoplay', player.guildId);
                 if (!autoplayAccess.allowed) {
-                    player.autoplay = false;
-                    const settingsManager = require('./src/helpers/settingsManager');
-                    settingsManager.setGuildAutoplay(player.guildId, false);
+                    player.setAutoplay(false);
                     if (player.nowPlayingMessage && player.queue?.current) {
                         try {
                             const cardData = createNowPlayingCard(player, player.queue.current);
@@ -565,9 +564,7 @@ client.on('interactionCreate', async interaction => {
                         flags: MessageFlags.Ephemeral
                     });
                 }
-                player.autoplay = !player.autoplay;
-                const settingsManager = require('./src/helpers/settingsManager');
-                settingsManager.setGuildAutoplay(player.guildId, player.autoplay);
+                player.setAutoplay(!player.autoplay);
                 try {
                     const cardData = createNowPlayingCard(player, player.queue.current);
                     return await interaction.update(cardData);

@@ -15,15 +15,11 @@ module.exports = {
         const embed = new EmbedBuilder().setColor('#FF69B4');
 
         if (!access.allowed) {
-            settingsManager.setGuildAutoplay(guildId, false);
             const player = kazagumo.players.get(guildId);
-            if (player) {
-                player.autoplay = false;
-                player._preloadedAutoplayTrack = null;
-                if (player._autoplayPreloadTimer) {
-                    clearTimeout(player._autoplayPreloadTimer);
-                    player._autoplayPreloadTimer = null;
-                }
+            if (player && typeof player.setAutoplay === 'function') {
+                player.setAutoplay(false);
+            } else {
+                settingsManager.setGuildAutoplay(guildId, false);
             }
             const isSupporterOnly = access.mode === 'supporter_only';
             embed.setColor(isSupporterOnly ? '#FF2E93' : '#EF4444')
@@ -36,9 +32,7 @@ module.exports = {
 
         let newStatus;
         if (player) {
-            player.autoplay = !player.autoplay;
-            newStatus = player.autoplay;
-            settingsManager.setGuildAutoplay(player.guildId, newStatus);
+            newStatus = typeof player.setAutoplay === 'function' ? player.setAutoplay(!player.autoplay) : (player.autoplay = !player.autoplay);
             if (player.nowPlayingMessage && player.queue?.current) {
                 try {
                     const { createNowPlayingCard } = require('../src/helpers/musicCardHelper');
