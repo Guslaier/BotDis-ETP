@@ -5,7 +5,7 @@ export default function Toast({ toasts, onDismiss }) {
   if (!toasts || toasts.length === 0) return null;
 
   const icons = {
-    success: <IconCircleCheck size={18} stroke={1.8} style={{ color: 'var(--slime-green)' }} />,
+    success: <IconCircleCheck size={18} stroke={1.8} style={{ color: '#34D399' }} />,
     error: <IconAlertCircle size={18} stroke={1.8} style={{ color: 'var(--red-alert)' }} />,
     warning: <IconAlertTriangle size={18} stroke={1.8} style={{ color: 'var(--amber-warn)' }} />,
     info: <IconInfoCircle size={18} stroke={1.8} style={{ color: 'var(--cyan-freq)' }} />
@@ -13,7 +13,7 @@ export default function Toast({ toasts, onDismiss }) {
 
   const getBorderColor = (type) => {
     switch (type) {
-      case 'success': return 'rgba(0, 255, 135, 0.4)';
+      case 'success': return 'rgba(16, 185, 129, 0.4)';
       case 'error': return 'rgba(255, 51, 75, 0.4)';
       case 'warning': return 'rgba(245, 158, 11, 0.4)';
       case 'info':

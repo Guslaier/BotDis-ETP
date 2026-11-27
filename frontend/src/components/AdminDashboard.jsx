@@ -1025,7 +1025,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           <div style={{ fontSize: 11, color: 'var(--text-sub)', fontWeight: 600, textTransform: 'uppercase' }}>
             {lang === 'th' ? 'สล็อตสตรีมเสียง (LIVE SLOTS)' : 'Live Stream Slots'}
           </div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--slime-green)', margin: '6px 0 2px' }}>
+          <div style={{ fontSize: 24, fontWeight: 800, color: '#34D399', margin: '6px 0 2px' }}>
             {data?.stats?.slots?.total ?? 0} / {data?.stats?.slots?.maxTotal ?? data?.config?.maxTotalStreams ?? 4}
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--text-sub)' }}>
@@ -1074,7 +1074,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           <div style={{
             fontSize: 22,
             fontWeight: 800,
-            color: data?.config?.paymentMode === 'production' ? 'var(--slime-green)' : 'var(--accent-yellow)',
+            color: data?.config?.paymentMode === 'production' ? '#34D399' : 'var(--accent-yellow)',
             margin: '6px 0 2px'
           }}>
             {(data?.config?.paymentMode || 'sandbox').toUpperCase()}
@@ -1113,8 +1113,8 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               padding: '8px 14px',
               fontSize: 12.5,
               whiteSpace: 'nowrap',
-              border: activeSubTab === t.id ? '1px solid var(--slime-green)' : '1px solid var(--card-border)',
-              background: activeSubTab === t.id ? 'var(--slime-green)' : 'rgba(17, 22, 32, 0.6)',
+              border: activeSubTab === t.id ? '1px solid #34D399' : '1px solid var(--card-border)',
+              background: activeSubTab === t.id ? '#34D399' : 'rgba(17, 22, 32, 0.6)',
               color: activeSubTab === t.id ? '#080B10' : 'var(--text-sub)'
             }}
           >
@@ -1152,7 +1152,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', flex: 1, minWidth: 280 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-sub)', fontSize: 13, fontWeight: 700 }}>
-                <IconServer size={16} style={{ color: 'var(--slime-green)' }} />
+                <IconServer size={16} style={{ color: '#34D399' }} />
                 <span>{lang === 'th' ? 'เลือกโหนดประมวลผลเสียง:' : 'Select Audio Node:'}</span>
               </div>
 
@@ -1228,9 +1228,9 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                     width: 8,
                     height: 8,
                     borderRadius: '50%',
-                    background: selectedNode.status === 'online' ? 'var(--slime-green)' : (selectedNode.status === 'draining' ? 'var(--accent-yellow)' : 'var(--danger)')
+                    background: selectedNode.status === 'online' ? '#34D399' : (selectedNode.status === 'draining' ? 'var(--accent-yellow)' : 'var(--danger)')
                   }} />
-                  <span style={{ fontWeight: 700, color: selectedNode.status === 'online' ? 'var(--slime-green)' : (selectedNode.status === 'draining' ? 'var(--accent-yellow)' : 'var(--danger)') }}>
+                  <span style={{ fontWeight: 700, color: selectedNode.status === 'online' ? '#34D399' : (selectedNode.status === 'draining' ? 'var(--accent-yellow)' : 'var(--danger)') }}>
                     {selectedNode.status?.toUpperCase()}
                   </span>
                   <span style={{ color: 'var(--text-dim)' }}>•</span>
@@ -1285,7 +1285,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                       <div>
                         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <IconDatabase size={14} style={{ color: 'var(--slime-green)' }} />
+                          <IconDatabase size={14} style={{ color: '#34D399' }} />
                           <span>{lang === 'th' ? 'ดิสก์ & แคชเพลง (STORAGE)' : 'Disk & Song Cache'}</span>
                         </div>
                         <div style={{ fontSize: 20, fontWeight: 800, color: isOffline ? 'var(--danger)' : '#FFF', margin: '8px 0 4px' }}>
@@ -1295,7 +1295,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                                 ? `${selectedNode.cache?.usedMb || 0} / ${selectedNode.cache?.maxMb || 0} MB (Cache)`
                                 : `${data?.stats?.cache?.usedMb || 0} / ${data?.stats?.cache?.maxMb || 350} MB`)}
                         </div>
-                        <div style={{ fontSize: 11.5, color: isOffline ? 'var(--text-dim)' : 'var(--slime-green)' }}>
+                        <div style={{ fontSize: 11.5, color: isOffline ? 'var(--text-dim)' : '#34D399' }}>
                           {isOffline
                             ? (lang === 'th' ? 'ขาดการเชื่อมต่อกับโหนด' : 'Node unreachable')
                             : (isRemote
@@ -1321,7 +1321,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                           ? '0%'
                           : `${Math.min(100, Math.round(((isRemote ? (selectedNode.cache?.usedMb || 0) : (data?.stats?.cache?.usedMb || 0)) / (isRemote ? (selectedNode.cache?.maxMb || 1) : (data?.stats?.cache?.maxMb || 350))) * 100))}%`,
                         height: '100%',
-                        background: 'var(--slime-green)'
+                        background: '#34D399'
                       }} />
                     </div>
                   </div>
@@ -1339,7 +1339,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                             ? `${selectedNode.bandwidth?.usedGb || 0} GB / ${selectedNode.bandwidth?.quotaGb || 1000} GB (${selectedNode.bandwidth?.percent || 0}%)`
                             : `${data?.stats?.bandwidth?.usedGb || 0} GB / ${data?.stats?.bandwidth?.quotaGb || 800} GB (${data?.stats?.bandwidth?.percent || 0}%)`)}
                     </div>
-                    <div style={{ fontSize: 11.5, color: isOffline ? 'var(--text-dim)' : 'var(--slime-green)' }}>
+                    <div style={{ fontSize: 11.5, color: isOffline ? 'var(--text-dim)' : '#34D399' }}>
                       {isOffline
                         ? 'Tx: - • Rx: -'
                         : (isRemote
@@ -1371,7 +1371,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                             : (data?.stats?.vpn?.server || 'Direct')}
                           <span style={{
                             fontSize: 11,
-                            color: isOffline ? 'var(--danger)' : 'var(--slime-green)',
+                            color: isOffline ? 'var(--danger)' : '#34D399',
                             marginLeft: 8
                           }}>
                             {isOffline
@@ -1382,7 +1382,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                           </span>
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-sub)' }}>
-                          Exit IP: <strong style={{ color: isOffline ? 'var(--text-sub)' : 'var(--slime-green)' }}>
+                          Exit IP: <strong style={{ color: isOffline ? 'var(--text-sub)' : '#34D399' }}>
                             {isOffline
                               ? (selectedNode.host || '-')
                               : (isRemote
@@ -1391,7 +1391,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                           </strong>
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
-                          Circuit: <strong style={{ color: isOffline ? 'var(--danger)' : (isRemote ? (selectedNode.circuit?.isOpen ? 'var(--danger)' : 'var(--slime-green)') : (data?.stats?.circuit?.isOpen ? 'var(--danger)' : 'var(--slime-green)')) }}>
+                          Circuit: <strong style={{ color: isOffline ? 'var(--danger)' : (isRemote ? (selectedNode.circuit?.isOpen ? 'var(--danger)' : '#34D399') : (data?.stats?.circuit?.isOpen ? 'var(--danger)' : '#34D399')) }}>
                             {isOffline
                               ? 'DISCONNECTED'
                               : (isRemote
@@ -1432,7 +1432,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                       <span>{lang === 'th' ? 'ภาระสตรีม & โหลดซีพียู (STREAMS & LOAD)' : 'Streams & Compute Load'}</span>
                     </div>
                     <div style={{ fontSize: 18, fontWeight: 800, color: '#FFF', margin: '8px 0 4px' }}>
-                      Streams: <span style={{ color: isOffline ? 'var(--danger)' : 'var(--slime-green)' }}>
+                      Streams: <span style={{ color: isOffline ? 'var(--danger)' : '#34D399' }}>
                         {isOffline ? '0' : (selectedNode.activeRooms || 0)}
                       </span> / {selectedNode.maxRooms || (selectedNode.id === 'local-0' ? (data?.config?.maxTotalStreams ?? 4) : 15)}
                       <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 6 }}>
@@ -1449,7 +1449,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
 
                       return (
                         <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--text-sub)', margin: '2px 0 6px', flexWrap: 'wrap' }}>
-                          <span>Free: <strong style={{ color: 'var(--slime-green)' }}>{freeUsed}/{freeCap}</strong></span>
+                          <span>Free: <strong style={{ color: '#34D399' }}>{freeUsed}/{freeCap}</strong></span>
                           {reservedVip > 0 ? (
                             <span>
                               VIP: <strong style={{ color: 'var(--cyber-pink)' }}>{vipUsed}/{vipBorrowed > 0 ? totalCap : reservedVip}</strong>
@@ -1515,7 +1515,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           <div className="glass-panel" style={{ padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
               <h3 style={{ fontSize: 14, fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <IconServer size={16} style={{ color: 'var(--slime-green)' }} />
+                <IconServer size={16} style={{ color: '#34D399' }} />
                 <span>{lang === 'th' ? `รายชื่อโหนดในคลัสเตอร์ทั้งหมด (${nodesList.length})` : `Cluster Nodes (${nodesList.length})`}</span>
               </h3>
 
@@ -1571,7 +1571,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                         style={{
                           cursor: 'pointer',
                           background: selectedNodeId === n.id ? 'rgba(0, 255, 136, 0.08)' : undefined,
-                          borderLeft: selectedNodeId === n.id ? '3px solid var(--slime-green)' : '3px solid transparent',
+                          borderLeft: selectedNodeId === n.id ? '3px solid #34D399' : '3px solid transparent',
                           transition: 'background 0.15s ease'
                         }}
                       >
@@ -1592,7 +1592,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                           <span style={{
                             fontWeight: 700,
                             fontSize: 11,
-                            color: n.status === 'online' ? 'var(--slime-green)' : (n.status === 'draining' ? 'var(--accent-yellow)' : 'var(--danger)')
+                            color: n.status === 'online' ? '#34D399' : (n.status === 'draining' ? 'var(--accent-yellow)' : 'var(--danger)')
                           }}>
                             ● {n.status?.toUpperCase()}
                           </span>
@@ -1602,7 +1602,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                         </td>
                         <td style={{ fontWeight: 700 }}>
                           <div>
-                            <span style={{ color: 'var(--slime-green)' }}>{n.activeRooms ?? 0}</span> / {n.maxRooms ?? (n.id === 'local-0' ? (data?.config?.maxTotalStreams ?? 4) : 15)}
+                            <span style={{ color: '#34D399' }}>{n.activeRooms ?? 0}</span> / {n.maxRooms ?? (n.id === 'local-0' ? (data?.config?.maxTotalStreams ?? 4) : 15)}
                           </div>
                           <div style={{ fontSize: 10, color: 'var(--text-sub)', fontWeight: 500 }}>
                             {(() => {
@@ -1654,7 +1654,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
       {activeSubTab === 'streams' && (
         <div className="glass-panel fade-in" style={{ padding: 20 }}>
           <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <IconRadio size={16} style={{ color: 'var(--slime-green)' }} />
+            <IconRadio size={16} style={{ color: '#34D399' }} />
             <span>{lang === 'th' ? 'ห้องที่กำลังเล่นเพลง (Live Streams)' : 'Active Discord Audio Sessions'}</span>
           </h3>
 
@@ -1816,7 +1816,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           <div className="glass-panel fade-in" style={{ padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 12 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <IconShield size={16} style={{ color: 'var(--slime-green)' }} />
+                <IconShield size={16} style={{ color: '#34D399' }} />
                 <span>{lang === 'th' ? 'จัดการวันใช้งานเซิร์ฟเวอร์ (Subscriptions)' : 'Guild Subscriptions'}</span>
               </h3>
               <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
@@ -1833,9 +1833,9 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               gap: 10,
               marginBottom: 14
             }}>
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0, 255, 135, 0.06)', border: '1px solid rgba(0, 255, 135, 0.2)' }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(16, 185, 129, 0.06)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                 <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอด Support รวมทั้งหมด' : 'Total Support'}</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--slime-green)', marginTop: 2 }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#34D399', marginTop: 2 }}>
                   {totalSupportAll.toLocaleString()} ฿
                 </div>
               </div>
@@ -2020,7 +2020,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                             <span style={{ color: 'var(--text-dim)', fontSize: 11 }}>FREE</span>
                           )}
                         </td>
-                        <td style={{ fontWeight: 700, whiteSpace: 'nowrap', color: supportAmt > 0 ? 'var(--slime-green)' : 'var(--text-dim)' }}>
+                        <td style={{ fontWeight: 700, whiteSpace: 'nowrap', color: supportAmt > 0 ? '#34D399' : 'var(--text-dim)' }}>
                           {supportAmt > 0 ? `${supportAmt.toLocaleString()} ฿` : '—'}
                           {(g.supportTxCount || 0) > 0 && (
                             <span style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--text-dim)' }}>
@@ -2192,7 +2192,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           if (now > c.endsAt) {
             return <span className="slime-badge slime-badge-danger">{lang === 'th' ? 'สิ้นสุดแล้ว' : 'Ended'}</span>;
           }
-          return <span className="slime-badge" style={{ background: 'rgba(0, 255, 136, 0.15)', color: 'var(--slime-green)', border: '1px solid rgba(0, 255, 136, 0.4)' }}>{lang === 'th' ? 'กำลังทำงาน' : 'Active'}</span>;
+          return <span className="slime-badge" style={{ background: 'rgba(0, 255, 136, 0.15)', color: '#34D399', border: '1px solid rgba(0, 255, 136, 0.4)' }}>{lang === 'th' ? 'กำลังทำงาน' : 'Active'}</span>;
         };
 
         return (
@@ -2209,7 +2209,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: 'var(--slime-green)'
+                    color: '#34D399'
                   }}>
                     <IconSparkles size={22} />
                   </div>
@@ -2249,7 +2249,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 16 }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                      <span className="slime-badge" style={{ background: 'rgba(0, 255, 136, 0.2)', color: 'var(--slime-green)', border: '1px solid var(--slime-green)', fontWeight: 800 }}>
+                      <span className="slime-badge" style={{ background: 'rgba(0, 255, 136, 0.2)', color: '#34D399', border: '1px solid #34D399', fontWeight: 800 }}>
                         {activeCamp.announcement?.badgeText || '✦ ACTIVE CAMPAIGN'}
                       </span>
                       <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>ID: {activeCamp.id}</span>
@@ -2301,7 +2301,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 }}>
                   <div>
                     <div style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 2 }}>{lang === 'th' ? 'สิทธิ์ SUPPORTER' : 'Supporter Perks'}</div>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: activeCamp.perks?.grantSupporterToAll ? 'var(--slime-green)' : '#FFF' }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: activeCamp.perks?.grantSupporterToAll ? '#34D399' : '#FFF' }}>
                       {activeCamp.perks?.grantSupporterToAll ? (lang === 'th' ? 'ปลดล็อกทุกเซิร์ฟเวอร์ (Free for All)' : 'Free for All Servers') : (lang === 'th' ? 'เฉพาะผู้ร่วมโดเนท' : 'Standard')}
                     </div>
                   </div>
@@ -2383,7 +2383,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                             <div style={{ color: 'var(--text-dim)' }}>ถึง {formatDt(c.endsAt)}</div>
                           </td>
                           <td style={{ fontSize: 12 }}>
-                            <div style={{ color: c.perks?.grantSupporterToAll ? 'var(--slime-green)' : '#94A3B8' }}>
+                            <div style={{ color: c.perks?.grantSupporterToAll ? '#34D399' : '#94A3B8' }}>
                               {c.perks?.grantSupporterToAll ? (lang === 'th' ? 'ปลด Supporter ทุกเซิร์ฟ' : 'Supporter for All') : (lang === 'th' ? 'โหมดปกติ' : 'Standard')}
                             </div>
                             <div style={{ fontSize: 11, color: '#38BDF8' }}>
@@ -2406,7 +2406,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                                 style={{
                                   padding: '5px 10px',
                                   fontSize: 11,
-                                  color: c.isActive ? 'var(--slime-green)' : 'var(--text-dim)',
+                                  color: c.isActive ? '#34D399' : 'var(--text-dim)',
                                   background: c.isActive ? 'rgba(0, 255, 136, 0.1)' : 'rgba(255, 255, 255, 0.05)'
                                 }}
                                 title={c.isActive ? 'Disable' : 'Enable'}
@@ -2646,7 +2646,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
             {/* 2. EARLY-BIRD PROMO DROPS MANAGER */}
             <div className="glass-panel" style={{ padding: 22 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <IconGift size={16} style={{ color: 'var(--slime-green)' }} />
+                <IconGift size={16} style={{ color: '#34D399' }} />
                 <span>{lang === 'th' ? 'แคมเปญแจกโค้ดวันฟรี (Early-Bird Drops)' : 'Early-Bird Promo Drops'}</span>
               </h3>
 
@@ -2755,7 +2755,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                   <tbody>
                     {Object.values(data?.campaigns || {}).map((c) => (
                       <tr key={c.code}>
-                        <td style={{ fontWeight: 700, color: 'var(--slime-green)', fontFamily: 'monospace' }}>{c.code}</td>
+                        <td style={{ fontWeight: 700, color: '#34D399', fontFamily: 'monospace' }}>{c.code}</td>
                         <td>{c.name}</td>
                         <td>
                           <button
@@ -2789,7 +2789,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                               {lang === 'th' ? 'หมดอายุแล้ว' : 'Expired'} ({new Date(c.expiresAt).toLocaleDateString('th-TH')})
                             </span>
                           ) : (
-                            <span style={{ fontSize: 12, fontWeight: 600, color: (c.expiresAt - Date.now() < 3 * 24 * 3600 * 1000) ? 'var(--accent-yellow)' : 'var(--slime-green)' }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: (c.expiresAt - Date.now() < 3 * 24 * 3600 * 1000) ? 'var(--accent-yellow)' : '#34D399' }}>
                               {lang === 'th'
                                 ? `เหลือ ${Math.ceil((c.expiresAt - Date.now()) / (24 * 3600 * 1000))} วัน (${new Date(c.expiresAt).toLocaleDateString('th-TH')})`
                                 : `${Math.ceil((c.expiresAt - Date.now()) / (24 * 3600 * 1000))}d left (${new Date(c.expiresAt).toLocaleDateString()})`}
@@ -2865,7 +2865,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
 
           switch (act) {
             case 'TRUEMONEY_TOPUP':
-              return { key: act, label: lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney', color: '#00FF87', bg: 'rgba(0, 255, 135, 0.12)', border: 'rgba(0, 255, 135, 0.28)' };
+              return { key: act, label: lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney', color: '#34D399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.28)' };
             case 'SLIP_TOPUP':
               return { key: act, label: lang === 'th' ? 'สลิป PromptPay' : 'PromptPay Slip', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.28)' };
             case 'REDEEM_CODE':
@@ -2967,7 +2967,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           <div className="glass-panel fade-in" style={{ padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
               <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <IconActivity size={16} style={{ color: 'var(--slime-green)' }} />
+                <IconActivity size={16} style={{ color: '#34D399' }} />
                 <span>{lang === 'th' ? 'ประวัติธุรกรรมและการเงินล่าสุด (Audit Log)' : 'Transactions & Topup Audit Log'}</span>
               </h3>
               <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
@@ -2984,9 +2984,9 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               gap: 10,
               marginBottom: 16
             }}>
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0, 255, 135, 0.06)', border: '1px solid rgba(0, 255, 135, 0.2)' }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(16, 185, 129, 0.06)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                 <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอดเงินเข้าวันนี้' : "Today's Revenue"}</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--slime-green)', marginTop: 2 }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#34D399', marginTop: 2 }}>
                   {txSummary.todayRevenue.toLocaleString()} ฿
                 </div>
               </div>
@@ -3193,7 +3193,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                             <div style={{ fontSize: 10.5, color: 'var(--text-dim)', fontFamily: 'monospace' }}>{tx.guildId}</div>
                           )}
                         </td>
-                        <td style={{ fontWeight: 700, whiteSpace: 'nowrap', color: amt > 0 ? (tx.isSandbox ? 'var(--amber-warn)' : 'var(--slime-green)') : 'var(--text-dim)' }}>
+                        <td style={{ fontWeight: 700, whiteSpace: 'nowrap', color: amt > 0 ? (tx.isSandbox ? 'var(--amber-warn)' : '#34D399') : 'var(--text-dim)' }}>
                           {amt > 0 ? `+${amt.toLocaleString()} ฿` : '—'}
                           {tx.isSandbox && amt > 0 && (
                             <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color: 'var(--amber-warn)' }}>Sandbox</span>
@@ -3203,7 +3203,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                           fontWeight: 600,
                           fontSize: 12,
                           whiteSpace: 'nowrap',
-                          color: days > 0 ? 'var(--slime-green)' : days < 0 ? '#F87171' : 'var(--text-dim)'
+                          color: days > 0 ? '#34D399' : days < 0 ? '#F87171' : 'var(--text-dim)'
                         }}>
                           {days > 0 ? `+${days} ${lang === 'th' ? 'วัน' : 'd'}` : days < 0 ? `${days} ${lang === 'th' ? 'วัน' : 'd'}` : '—'}
                         </td>
@@ -3281,7 +3281,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           {/* Card 1: System Live Configuration */}
           <div className="glass-panel fade-in" style={{ padding: 24 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <IconSettings size={18} style={{ color: 'var(--slime-green)' }} />
+              <IconSettings size={18} style={{ color: '#34D399' }} />
               <span>{lang === 'th' ? 'ตั้งค่าระบบด่วน (Live Config)' : 'System Configuration'}</span>
             </h3>
 
@@ -3986,7 +3986,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 }}>
                   <div style={{
                     width: `${Math.min(100, Math.round((nodeMaxFreeRoomsInput / Math.max(1, nodeMaxRoomsInput)) * 100))}%`,
-                    background: 'var(--slime-green)',
+                    background: '#34D399',
                     transition: 'width 0.2s'
                   }} title="Free Slots" />
                   <div style={{
@@ -4032,7 +4032,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               </div>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#FFF' }}>
-                  {lang === 'th' ? 'แก้ไขแคมเปญ' : 'Edit Campaign'}: <span style={{ color: 'var(--slime-green)', fontFamily: 'monospace' }}>{editDropModal.code}</span>
+                  {lang === 'th' ? 'แก้ไขแคมเปญ' : 'Edit Campaign'}: <span style={{ color: '#34D399', fontFamily: 'monospace' }}>{editDropModal.code}</span>
                 </h3>
                 <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 2 }}>
                   {lang === 'th' ? `เคลมไปแล้วแล้ว ${editDropModal.claimedCount || 0} จาก ${editDropModal.maxClaims} สิทธิ์` : `Claimed: ${editDropModal.claimedCount || 0} / ${editDropModal.maxClaims}`}
@@ -4149,13 +4149,13 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--slime-green)'
+                  color: '#34D399'
                 }}>
                   <IconEye size={18} />
                 </div>
                 <div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#FFF' }}>
-                    {lang === 'th' ? 'เซิร์ฟเวอร์ที่เคลมโค้ด' : 'Claimed Guilds'}: <span style={{ color: 'var(--slime-green)', fontFamily: 'monospace' }}>{viewClaimedModal.code}</span>
+                    {lang === 'th' ? 'เซิร์ฟเวอร์ที่เคลมโค้ด' : 'Claimed Guilds'}: <span style={{ color: '#34D399', fontFamily: 'monospace' }}>{viewClaimedModal.code}</span>
                   </h3>
                   <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 2 }}>
                     {viewClaimedModal.name} • {viewClaimedModal.claimedCount || 0} / {viewClaimedModal.maxClaims} {lang === 'th' ? 'สิทธิ์' : 'claims'}
@@ -4192,7 +4192,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                         <td style={{ fontSize: 11, color: 'var(--text-dim)' }}>{idx + 1}</td>
                         <td style={{ fontWeight: 600, color: '#FFF' }}>{cg.guildName || 'Unknown Guild'}</td>
                         <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-sub)' }}>{cg.guildId}</td>
-                        <td style={{ fontSize: 11, color: 'var(--slime-green)' }}>
+                        <td style={{ fontSize: 11, color: '#34D399' }}>
                           {cg.claimedAt ? new Date(cg.claimedAt).toLocaleString('th-TH') : '-'}
                         </td>
                       </tr>
@@ -4243,7 +4243,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               <ul style={{ margin: '6px 0 0', paddingLeft: 18, color: 'var(--text-sub)' }}>
                 <li>จำนวนเพื่อนที่ชวนสำเร็จ (<code style={{ color: '#FFF' }}>referralCount</code>) ของทุกกิลด์จะกลับเป็น 0</li>
                 <li>ทุกกิลด์จะสามารถชวนเพื่อนเพื่อรับสิทธิ์รอบใหม่ได้อีกครั้ง</li>
-                <li><strong style={{ color: 'var(--slime-green)' }}>วันใช้งาน Supporter ที่กิลด์ได้รับไปแล้วจะไม่หาย</strong> (ปลอดภัย ไม่กระทบวันใช้งานเดิม)</li>
+                <li><strong style={{ color: '#34D399' }}>วันใช้งาน Supporter ที่กิลด์ได้รับไปแล้วจะไม่หาย</strong> (ปลอดภัย ไม่กระทบวันใช้งานเดิม)</li>
               </ul>
             </div>
 
@@ -4280,7 +4280,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
         <Modal onClose={() => setAddNodeModal(false)}>
           <div className="glass-panel" style={{ width: 440, maxWidth: '94vw', padding: 24, borderRadius: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <IconServer size={18} style={{ color: 'var(--slime-green)' }} />
+              <IconServer size={18} style={{ color: '#34D399' }} />
               <span>{lang === 'th' ? 'เพิ่มโหนดประมวลผลเสียงเข้าคลัสเตอร์' : 'Add Audio Node to Cluster'}</span>
             </h3>
 
@@ -4441,7 +4441,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                   {lang === 'th' ? 'สถานะปัจจุบัน:' : 'Current Status:'}
                 </span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: isCurrentlySupporter ? 'var(--slime-green)' : 'var(--text-dim)' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: isCurrentlySupporter ? '#34D399' : 'var(--text-dim)' }}>
                   {isCurrentlySupporter ? `SUPPORTER (${currentRemainingDays} วัน • หมดอายุ: ${new Date(adjustDaysModal.expiresAt).toLocaleDateString('th-TH')})` : 'FREE (ยังไม่มีวันใช้งาน)'}
                 </span>
               </div>
@@ -4457,8 +4457,8 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                     fontSize: 12,
                     borderRadius: 8,
                     background: adjustMode === 'offset' && adjustType === 'add' ? 'rgba(0, 255, 136, 0.15)' : 'rgba(17, 22, 32, 0.6)',
-                    border: adjustMode === 'offset' && adjustType === 'add' ? '1px solid var(--slime-green)' : '1px solid var(--card-border)',
-                    color: adjustMode === 'offset' && adjustType === 'add' ? 'var(--slime-green)' : 'var(--text-sub)',
+                    border: adjustMode === 'offset' && adjustType === 'add' ? '1px solid #34D399' : '1px solid var(--card-border)',
+                    color: adjustMode === 'offset' && adjustType === 'add' ? '#34D399' : 'var(--text-sub)',
                     fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
@@ -4537,7 +4537,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                       fontSize: 14,
                       fontWeight: 700,
                       background: '#0B0F17',
-                      border: `1px solid ${adjustType === 'add' ? 'var(--slime-green)' : 'var(--danger)'}`,
+                      border: `1px solid ${adjustType === 'add' ? '#34D399' : 'var(--danger)'}`,
                       color: '#FFF'
                     }}
                   />
@@ -4587,18 +4587,18 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               {/* Live Preview Box */}
               <div style={{
                 background: willBeDowngraded ? 'rgba(255, 75, 75, 0.08)' : 'rgba(0, 255, 136, 0.06)',
-                border: `1px solid ${willBeDowngraded ? 'var(--danger)' : 'var(--slime-green)'}`,
+                border: `1px solid ${willBeDowngraded ? 'var(--danger)' : '#34D399'}`,
                 borderRadius: 10,
                 padding: '12px 14px',
                 marginBottom: 16
               }}>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: willBeDowngraded ? 'var(--danger)' : 'var(--slime-green)', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: willBeDowngraded ? 'var(--danger)' : '#34D399', marginBottom: 6 }}>
                   {lang === 'th' ? 'ผลลัพธ์หลังการปรับ (Live Preview):' : 'Adjustment Preview:'}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#FFF' }}>
                   <span>{isCurrentlySupporter ? `${currentRemainingDays} วัน` : 'FREE'}</span>
                   <IconArrowRight size={14} style={{ color: 'var(--text-sub)' }} />
-                  <span style={{ color: willBeDowngraded ? 'var(--danger)' : 'var(--slime-green)', fontWeight: 800 }}>
+                  <span style={{ color: willBeDowngraded ? 'var(--danger)' : '#34D399', fontWeight: 800 }}>
                     {willBeDowngraded ? (lang === 'th' ? 'FREE (หมดอายุทันที)' : 'Expired -> FREE') : `${previewRemainingDays} วัน (${new Date(previewExpiry).toLocaleDateString('th-TH')})`}
                   </span>
                 </div>
@@ -4665,7 +4665,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               maxWidth: '96vw',
               maxHeight: '90vh',
               borderRadius: 18,
-              border: '1px solid rgba(0, 255, 135, 0.22)',
+              border: '1px solid rgba(16, 185, 129, 0.22)',
               boxShadow: '0 28px 80px rgba(0, 0, 0, 0.85)',
               display: 'flex',
               flexDirection: 'column',
@@ -4687,12 +4687,12 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                   width: 40,
                   height: 40,
                   borderRadius: 12,
-                  background: 'linear-gradient(135deg, rgba(0, 255, 135, 0.2), rgba(0, 210, 255, 0.15))',
-                  border: '1px solid rgba(0, 255, 135, 0.35)',
+                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(0, 210, 255, 0.15))',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--slime-green)'
+                  color: '#34D399'
                 }}>
                   <IconSparkles size={20} />
                 </div>
@@ -4703,8 +4703,8 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                       : (lang === 'th' ? 'สร้างแคมเปญใหม่' : 'Create New Campaign')}
                   </h3>
                   <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span>ID: <code style={{ color: 'var(--slime-green)', background: 'rgba(0,255,135,0.08)', padding: '1px 6px', borderRadius: 5 }}>{campForm.id}</code></span>
-                    <span style={{ color: campForm.isActive ? 'var(--slime-green)' : 'var(--text-dim)', fontWeight: 600 }}>
+                    <span>ID: <code style={{ color: '#34D399', background: 'rgba(0,255,135,0.08)', padding: '1px 6px', borderRadius: 5 }}>{campForm.id}</code></span>
+                    <span style={{ color: campForm.isActive ? '#34D399' : 'var(--text-dim)', fontWeight: 600 }}>
                       • {campForm.isActive ? (lang === 'th' ? 'เปิดใช้งาน' : 'Active') : (lang === 'th' ? 'ปิดชั่วคราว' : 'Inactive')}
                     </span>
                   </div>
@@ -4752,7 +4752,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(0,255,135,0.15)', color: 'var(--slime-green)', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
+                    <span style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(0,255,135,0.15)', color: '#34D399', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
                     <span style={{ fontSize: 13, fontWeight: 700, color: '#FFF' }}>{lang === 'th' ? 'ข้อมูลทั่วไป & ระยะเวลา' : 'General Info & Schedule'}</span>
                   </div>
                   <button
@@ -4766,7 +4766,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                       borderRadius: 20,
                       border: `1px solid ${campForm.isActive ? 'rgba(0,255,135,0.45)' : 'rgba(255,255,255,0.12)'}`,
                       background: campForm.isActive ? 'rgba(0,255,135,0.12)' : 'rgba(255,255,255,0.04)',
-                      color: campForm.isActive ? 'var(--slime-green)' : 'var(--text-sub)',
+                      color: campForm.isActive ? '#34D399' : 'var(--text-sub)',
                       fontSize: 11.5,
                       fontWeight: 700,
                       cursor: 'pointer'
@@ -4881,7 +4881,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                         {lang === 'th' ? 'ปลดล็อกคิว 100 เพลง & 96k Audio ทุกกิลด์ช่วงแคมเปญ' : 'Unlocks 100-queue & 96k Audio for all guilds'}
                       </div>
                     </div>
-                    <span style={{ color: campForm.grantSupporterToAll ? 'var(--slime-green)' : 'var(--text-dim)', flexShrink: 0, marginTop: 2 }}>
+                    <span style={{ color: campForm.grantSupporterToAll ? '#34D399' : 'var(--text-dim)', flexShrink: 0, marginTop: 2 }}>
                       {campForm.grantSupporterToAll ? <IconToggleRight size={22} /> : <IconToggleLeft size={22} />}
                     </span>
                   </button>
@@ -5012,7 +5012,7 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                       borderRadius: 20,
                       border: `1px solid ${campForm.showCountdown ? 'rgba(0,255,135,0.4)' : 'rgba(255,255,255,0.12)'}`,
                       background: campForm.showCountdown ? 'rgba(0,255,135,0.1)' : 'rgba(255,255,255,0.04)',
-                      color: campForm.showCountdown ? 'var(--slime-green)' : 'var(--text-sub)',
+                      color: campForm.showCountdown ? '#34D399' : 'var(--text-sub)',
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: 'pointer'
@@ -5027,12 +5027,12 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 <div style={{
                   padding: '12px 14px',
                   borderRadius: 12,
-                  background: 'linear-gradient(135deg, rgba(0, 255, 135, 0.1) 0%, rgba(0, 210, 255, 0.06) 100%)',
-                  border: '1px solid rgba(0, 255, 135, 0.25)',
+                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(0, 210, 255, 0.06) 100%)',
+                  border: '1px solid rgba(16, 185, 129, 0.25)',
                   marginBottom: 14
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: 'var(--slime-green)', color: '#05070B' }}>
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: '#34D399', color: '#05070B' }}>
                       {campForm.badgeText || '✦ CAMPAIGN'}
                     </span>
                     <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>{lang === 'th' ? 'ตัวอย่างแบนเนอร์จริง' : 'Live Preview'}</span>
