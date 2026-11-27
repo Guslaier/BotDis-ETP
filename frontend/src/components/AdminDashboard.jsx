@@ -86,6 +86,16 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
   const hasInitializedSettingsRef = useRef(false);
   const isSettingsDirtyRef = useRef(false);
 
+  // Bot Profile & Bio State
+  const [botProfileForm, setBotProfileForm] = useState({
+    bio: 'บอทเพลงไทย /ghelp /gplay\nปลดล็อก Supporter: /gdonate\n{webUrl}',
+    activityText: '/ghelp | V1.0.0',
+    activityType: 'LISTENING'
+  });
+  const [savingBotProfile, setSavingBotProfile] = useState(false);
+  const hasInitializedBotProfileRef = useRef(false);
+  const isBotProfileDirtyRef = useRef(false);
+
   // Feature Flags State
   const [featureFlags, setFeatureFlags] = useState({
     seek: { id: 'seek', name: 'Playback Scrubbing & Seek', command: '/gseek, /gforward, /gbackward', description: 'Jump to specific track timestamp and fast-forward or rewind audio playback', mode: 'disabled', customMessage: '' },
@@ -332,6 +342,14 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
           hasInitializedFeaturesRef.current = true;
           setFeatureFlags(json.features);
         }
+        if (json.botProfile && !hasInitializedBotProfileRef.current && !isBotProfileDirtyRef.current) {
+          hasInitializedBotProfileRef.current = true;
+          setBotProfileForm({
+            bio: json.botProfile.bio || '',
+            activityText: json.botProfile.activityText || '',
+            activityType: json.botProfile.activityType || 'LISTENING'
+          });
+        }
       }
     } catch (err) {
       console.error(err);
@@ -355,6 +373,33 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [token]);
+
+  const handleSaveBotProfile = async (e) => {
+    if (e) e.preventDefault();
+    setSavingBotProfile(true);
+    try {
+      const res = await fetch('/api/admin/bot-profile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(botProfileForm)
+      });
+      const resJson = await res.json();
+      if (resJson.success) {
+        isBotProfileDirtyRef.current = false;
+        onToast('success', lang === 'th' ? 'อัปเดตโปรไฟล์บอทแล้ว' : 'Bot Profile Synced', lang === 'th' ? 'ซิงค์ Bio และสถานะขึ้น Discord เรียบร้อย' : 'Bio and activity synced to Discord');
+        fetchData();
+      } else {
+        onToast('error', lang === 'th' ? 'อัปเดตไม่สำเร็จ' : 'Update Failed', resJson.error || 'Failed to sync profile');
+      }
+    } catch (err) {
+      onToast('error', 'Error', err.message);
+    } finally {
+      setSavingBotProfile(false);
+    }
+  };
 
   // Node Actions
   const handleClearNodeCache = async (nodeId) => {
@@ -2730,6 +2775,117 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
                 <span>{lang === 'th' ? 'สั่ง Sweep เคลียร์ห้องหมดอายุทันที (Force Sweep)' : 'Force Sweep Idle Rooms'}</span>
               </button>
             </div>
+          </div>
+
+          {/* Card 1.5: Bot Profile, Bio & Presence Studio */}
+          <div className="glass-panel fade-in" style={{ padding: 24 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <IconSparkles size={18} style={{ color: 'var(--accent-blue)' }} />
+              <span>{lang === 'th' ? 'โปรไฟล์บอท & สถานะ (Bot Bio & Presence)' : 'Bot Bio & Live Presence'}</span>
+            </h3>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 18 }}>
+              {lang === 'th'
+                ? 'พิมพ์คำสั่ง เช่น /ghelp /gplay /gdonate ระบบจะแปลงเป็นปุ่มคำสั่งสีฟ้าคลิกได้บน Discord อัตโนมัติ (ใช้ {webUrl} แทนลิงก์เว็บ)'
+                : 'Plain slash commands like /ghelp /gplay /gdonate auto-convert into clickable Discord pills (use {webUrl} for public portal link)'}
+            </div>
+
+            <form onSubmit={handleSaveBotProfile}>
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-sub)' }}>
+                    {lang === 'th' ? 'ข้อความ Bio (About Me)' : 'Bot Bio (About Me)'}
+                  </label>
+                  <span style={{ fontSize: 11, color: (botProfileForm.bio?.length || 0) > 380 ? 'var(--danger)' : 'var(--text-dim)' }}>
+                    {botProfileForm.bio?.length || 0} / 400
+                  </span>
+                </div>
+                <textarea
+                  rows={4}
+                  maxLength={400}
+                  value={botProfileForm.bio}
+                  onChange={(e) => {
+                    isBotProfileDirtyRef.current = true;
+                    setBotProfileForm(prev => ({ ...prev, bio: e.target.value }));
+                  }}
+                  placeholder={'บอทเพลงไทย /ghelp /gplay\nปลดล็อก Supporter: /gdonate\n{webUrl}'}
+                  style={{
+                    width: '100%',
+                    resize: 'vertical',
+                    fontFamily: 'inherit',
+                    lineHeight: 1.5,
+                    background: 'rgba(10, 14, 24, 0.7)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 10,
+                    padding: '10px 12px',
+                    color: '#FFF',
+                    fontSize: 13
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 12, marginBottom: 18 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>
+                    {lang === 'th' ? 'ประเภทสถานะ' : 'Activity Type'}
+                  </label>
+                  <select
+                    value={botProfileForm.activityType}
+                    onChange={(e) => {
+                      isBotProfileDirtyRef.current = true;
+                      setBotProfileForm(prev => ({ ...prev, activityType: e.target.value }));
+                    }}
+                  >
+                    <option value="LISTENING">{lang === 'th' ? 'กำลังฟัง (Listening)' : 'Listening'}</option>
+                    <option value="PLAYING">{lang === 'th' ? 'กำลังเล่น (Playing)' : 'Playing'}</option>
+                    <option value="WATCHING">{lang === 'th' ? 'กำลังรับชม (Watching)' : 'Watching'}</option>
+                    <option value="COMPETING">{lang === 'th' ? 'กำลังแข่งขัน (Competing)' : 'Competing'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>
+                    {lang === 'th' ? 'ข้อความสถานะ (Status Text)' : 'Status Text'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={128}
+                    value={botProfileForm.activityText}
+                    onChange={(e) => {
+                      isBotProfileDirtyRef.current = true;
+                      setBotProfileForm(prev => ({ ...prev, activityText: e.target.value }));
+                    }}
+                    placeholder="/ghelp | V1.0.0"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    isBotProfileDirtyRef.current = true;
+                    setBotProfileForm({
+                      bio: 'บอทเพลงไทย /ghelp /gplay\nปลดล็อก Supporter: /gdonate\n{webUrl}',
+                      activityText: '/ghelp | V1.0.0',
+                      activityType: 'LISTENING'
+                    });
+                  }}
+                  className="btn btn-sm"
+                  style={{ flex: '0 0 auto', padding: '11px 16px' }}
+                >
+                  <IconRefresh size={14} />
+                  <span>{lang === 'th' ? 'ค่าเริ่มต้น' : 'Default'}</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBotProfile}
+                  className="btn btn-primary"
+                  style={{ flex: 1, padding: '11px 18px' }}
+                >
+                  <IconDeviceFloppy size={15} />
+                  <span>{savingBotProfile ? (lang === 'th' ? 'กำลังซิงค์ Discord...' : 'Syncing...') : (lang === 'th' ? 'บันทึกและซิงค์ขึ้น Discord ทันที' : 'Save & Sync to Discord')}</span>
+                </button>
+              </div>
+            </form>
           </div>
 
           {/* Card 2: Feature Flags & Maintenance Notices */}

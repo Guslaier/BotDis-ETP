@@ -16,6 +16,7 @@ const youtubeCircuit = require('../helpers/youtubeCircuit');
 const banManager = require('../moderation/banManager');
 const featureManager = require('../helpers/featureManager');
 const campaignManager = require('../campaigns/campaignManager');
+const botProfileHelper = require('../helpers/botProfileHelper');
 
 class AdminServer {
     constructor(client, kazagumo) {
@@ -927,6 +928,7 @@ class AdminServer {
                     },
                     config,
                     billingConfig: config,
+                    botProfile: botProfileHelper.getProfileConfig(),
                     features: featureManager.getFeatures(),
                     players: playersList,
                     subscriptions: subsList,
@@ -1289,6 +1291,35 @@ class AdminServer {
                 const body = await this._parseBody(req);
                 const updated = featureManager.updateFeatures(body);
                 return this._sendJson(res, 200, { success: true, features: updated });
+            }
+
+            if (pathname === '/api/admin/bot-profile' && req.method === 'POST') {
+                const body = await this._parseBody(req);
+                const bio = typeof body.bio === 'string' ? body.bio.trim() : '';
+                const activityText = typeof body.activityText === 'string' ? body.activityText.trim() : '';
+                const allowedTypes = ['LISTENING', 'PLAYING', 'WATCHING', 'COMPETING'];
+                const activityType = allowedTypes.includes(body.activityType) ? body.activityType : 'LISTENING';
+
+                if (bio.length > 400) {
+                    return this._sendJson(res, 400, { success: false, error: 'Bio ต้องไม่เกิน 400 ตัวอักษรครับ' });
+                }
+                if (activityText.length > 128) {
+                    return this._sendJson(res, 400, { success: false, error: 'ข้อความสถานะต้องไม่เกิน 128 ตัวอักษรครับ' });
+                }
+
+                subscriptionManager.updateConfig({
+                    botBio: bio || botProfileHelper.DEFAULT_BIO_TEMPLATE,
+                    botActivityText: activityText,
+                    botActivityType: activityType
+                });
+
+                const syncRes = await botProfileHelper.applyBotProfile(this.client, {
+                    bio: bio || botProfileHelper.DEFAULT_BIO_TEMPLATE,
+                    activityText,
+                    activityType
+                });
+
+                return this._sendJson(res, syncRes.success ? 200 : 500, syncRes);
             }
 
             if (pathname.startsWith('/api/admin/nodes/') && pathname.endsWith('/cache/clear') && req.method === 'POST') {
