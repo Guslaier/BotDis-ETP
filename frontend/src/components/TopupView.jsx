@@ -944,27 +944,23 @@ export default function TopupView({ lang, onToast }) {
 
           {/* CARD 2: BENEFIT COMPARISON */}
           <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <IconFlame size={17} style={{ color: 'var(--slime-green)' }} />
-                  <h3 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
-                    {lang === 'th' ? 'เปรียบเทียบสิทธิประโยชน์' : 'Tier Comparison Matrix'}
-                  </h3>
-                </div>
+                <h3 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
+                  {lang === 'th' ? 'เปรียบเทียบสิทธิประโยชน์' : 'Plan Comparison'}
+                </h3>
                 <div style={{ fontSize: 11.5, color: 'var(--text-dim)', marginTop: 3 }}>
                   {lang === 'th' ? 'สิทธิ์ระดับเซิร์ฟเวอร์ ปลดล็อกพร้อมกันทุกคนในห้องเสียง' : 'Server-wide unlock for everyone in voice channel'}
                 </div>
               </div>
               <span style={{
                 fontSize: 12,
-                fontWeight: 800,
-                color: 'var(--slime-green)',
-                background: 'rgba(0, 255, 135, 0.1)',
-                border: '1px solid rgba(0, 255, 135, 0.35)',
-                padding: '4px 12px',
-                borderRadius: 999,
-                letterSpacing: '0.02em',
+                fontWeight: 700,
+                color: '#34D399',
+                background: 'rgba(16, 185, 129, 0.1)',
+                border: '1px solid rgba(16, 185, 129, 0.28)',
+                padding: '4px 10px',
+                borderRadius: 8,
                 whiteSpace: 'nowrap'
               }}>
                 {priceRate} {lang === 'th' ? 'บาท / 30 วัน' : 'THB / 30 Days'}
@@ -976,54 +972,44 @@ export default function TopupView({ lang, onToast }) {
               
               {/* Column A: Standard */}
               <div style={{
-                background: 'rgba(5, 7, 12, 0.55)',
+                background: 'rgba(255, 255, 255, 0.02)',
                 border: '1px solid rgba(255, 255, 255, 0.08)',
                 borderRadius: 12,
                 padding: '16px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', minHeight: 22, marginBottom: 14 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#E2E8F0' }}>
-                    {lang === 'th' ? 'ทั่วไป (STANDARD)' : 'STANDARD'}
+                <div style={{ display: 'flex', alignItems: 'center', minHeight: 24, marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#CBD5E1' }}>
+                    {lang === 'th' ? 'ทั่วไป (Standard)' : 'Standard'}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 11, fontSize: 12 }}>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    color: '#FFFFFF',
-                    fontWeight: 700,
-                    background: 'rgba(0, 255, 135, 0.08)',
-                    border: '1px solid rgba(0, 255, 135, 0.25)',
-                    padding: '7px 10px',
-                    borderRadius: 8
-                  }}>
-                    <IconCheck size={16} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
-                    <span>{lang === 'th' ? 'ถอดรหัสตรงจากลิงก์ 100% (เพลงตรงปก ไม่สลับเวอร์ชัน)' : '100% Direct Link Decoding (Exact track match)'}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.2 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#E2E8F0' }}>
+                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
+                    <span>{lang === 'th' ? 'ถอดรหัสตรงจากลิงก์ 100% (เพลงตรงปก)' : '100% Direct Link Decoding'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#CBD5E1' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
-                    <span>{lang === 'th' ? 'คิว 15 เพลง' : '15 songs in queue'}</span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#CBD5E1' }}>
+                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
+                    <span>{lang === 'th' ? 'คิวสูงสุด 15 เพลง' : '15 songs in queue'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#CBD5E1' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#CBD5E1' }}>
+                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'คุณภาพเสียงมาตรฐาน 64 kbps' : 'Standard 64 kbps audio'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#CBD5E1' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#CBD5E1' }}>
+                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'ใส่เพลย์ลิสต์ ครั้งละ 5 เพลง' : 'Add up to 5 songs per playlist'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#94A3B8' }}>
-                    <IconX size={15} style={{ color: '#F87171', flexShrink: 0 }} />
-                    <span>{lang === 'th' ? 'จำกัดความยาวคลิป/เพลงสูงสุด 10 นาที/เพลง' : 'Track capped at 10 mins'}</span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#64748B' }}>
+                    <IconX size={15} style={{ color: 'rgba(248, 113, 113, 0.75)', flexShrink: 0, marginTop: 2 }} />
+                    <span>{lang === 'th' ? 'จำกัดความยาวสูงสุด 10 นาที/เพลง' : 'Track capped at 10 mins'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#94A3B8' }}>
-                    <IconX size={15} style={{ color: '#F87171', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#64748B' }}>
+                    <IconX size={15} style={{ color: 'rgba(248, 113, 113, 0.75)', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'แชร์ช่องสัญญาณ (หากเต็มต้องรอคิว)' : 'Shared stream slot queue'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#94A3B8' }}>
-                    <IconX size={15} style={{ color: '#F87171', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#64748B' }}>
+                    <IconX size={15} style={{ color: 'rgba(248, 113, 113, 0.75)', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'ไม่มีระบบเล่นเพลงต่อเนื่อง (Autoplay)' : 'No continuous Autoplay'}</span>
                   </div>
                 </div>
@@ -1031,56 +1017,56 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Column B: Supporter (Highlighted) */}
               <div style={{
-                background: 'rgba(0, 255, 135, 0.04)',
-                border: '1px solid rgba(0, 255, 135, 0.4)',
+                background: 'rgba(16, 185, 129, 0.045)',
+                border: '1px solid rgba(16, 185, 129, 0.34)',
                 borderRadius: 12,
                 padding: '16px',
                 position: 'relative'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 22, marginBottom: 14 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--slime-green)' }}>
-                    SUPPORTER
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 24, marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid rgba(16, 185, 129, 0.16)' }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#34D399' }}>
+                    Supporter
                   </div>
                   <span style={{
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    color: '#05070B',
-                    background: 'var(--slime-green)',
-                    padding: '2.5px 8px',
-                    borderRadius: 6,
-                    letterSpacing: '0.04em'
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    color: '#34D399',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    padding: '2px 8px',
+                    borderRadius: 6
                   }}>
-                    RECOMMENDED
+                    {lang === 'th' ? 'แนะนำ' : 'Recommended'}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 11, fontSize: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#FFFFFF', fontWeight: 600 }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.2 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#FFFFFF', fontWeight: 600 }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'ปลดล็อกทั้งเซิร์ฟเวอร์' : 'Unlocks for whole server'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#F8FAFC' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'คุณภาพเสียงสูงสุด 96 kbps HQ' : '96 kbps HQ sound'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#F8FAFC' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'Priority Fast Slot เปิดเพลงได้ทันที' : 'Priority Slot: instant access'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#F8FAFC' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
-                    <span>{lang === 'th' ? 'เล่นเพลงและคลิปขนาดยาวได้ (เกิน 10 นาที)' : 'Extended track playback (> 10 min)'}</span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
+                    <span>{lang === 'th' ? 'เล่นเพลงและคลิปยาวได้ (เกิน 10 นาที)' : 'Extended track playback (> 10 min)'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#F8FAFC' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
-                    <span>{lang === 'th' ? 'คิว 100 เพลง' : 'Expand queue to 100 songs'}</span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
+                    <span>{lang === 'th' ? 'คิวสูงสุด 100 เพลง' : 'Expand queue to 100 songs'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#F8FAFC' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'ใส่เพลย์ลิสต์ ครั้งละ 25 เพลง' : 'Add up to 25 songs per playlist'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#F8FAFC' }}>
-                    <IconCheck size={15} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
+                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
                     <span>{lang === 'th' ? 'Smart Autoplay เพลงต่อเนื่องไม่มีสะดุด' : 'Smart continuous Autoplay'}</span>
                   </div>
                 </div>
