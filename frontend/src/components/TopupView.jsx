@@ -708,13 +708,13 @@ export default function TopupView({ lang, onToast }) {
               </div>
               <span style={{
                 fontSize: 10.5,
-                fontWeight: 700,
-                color: 'var(--slime-green)',
-                padding: '2px 9px',
-                borderRadius: 999,
-                border: '1px solid rgba(0, 255, 135, 0.3)',
-                background: 'rgba(0, 255, 135, 0.05)',
-                letterSpacing: '0.04em'
+                fontWeight: 600,
+                color: '#34D399',
+                padding: '2px 8px',
+                borderRadius: 6,
+                border: '1px solid rgba(16, 185, 129, 0.3)',
+                background: 'rgba(16, 185, 129, 0.14)',
+                letterSpacing: '0.02em'
               }}>
                 Step 01
               </span>
@@ -1090,13 +1090,13 @@ export default function TopupView({ lang, onToast }) {
             </div>
             <span style={{
               fontSize: 10.5,
-              fontWeight: 700,
-              color: 'var(--slime-green)',
-              padding: '2px 9px',
-              borderRadius: 999,
-              border: '1px solid rgba(0, 255, 135, 0.3)',
-              background: 'rgba(0, 255, 135, 0.05)',
-              letterSpacing: '0.04em'
+              fontWeight: 600,
+              color: '#34D399',
+              padding: '2px 8px',
+              borderRadius: 6,
+              border: '1px solid rgba(16, 185, 129, 0.3)',
+              background: 'rgba(16, 185, 129, 0.14)',
+              letterSpacing: '0.02em'
             }}>
               Step 02
             </span>
