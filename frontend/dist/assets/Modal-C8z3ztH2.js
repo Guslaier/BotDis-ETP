@@ -1,4 +1,4 @@
-import{c as a,j as r}from"./index-dZv71QvV.js";import{r as p,a as y}from"./react-vendor-cxkclgJA.js";/**
+import{c as a,j as r}from"./index-C7tNcsAo.js";import{r as p,a as y}from"./react-vendor-cxkclgJA.js";/**
  * @license @tabler/icons-react v3.51.0 - MIT
  *
  * This source code is licensed under the MIT license.

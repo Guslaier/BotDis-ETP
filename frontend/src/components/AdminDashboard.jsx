@@ -2667,6 +2667,29 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
 
               <div style={{ marginBottom: 16 }}>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>
+                  {lang === 'th' ? 'เบอร์รับซอง TrueMoney Wallet (TMW_PHONE_NUMBER)' : 'TrueMoney Wallet Phone Number'}
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={15}
+                  placeholder="0957092300"
+                  value={settingsForm.phoneNumber || ''}
+                  onChange={(e) => {
+                    isSettingsDirtyRef.current = true;
+                    const clean = e.target.value.replace(/[^0-9]/g, '');
+                    setSettingsForm(prev => ({ ...prev, phoneNumber: clean }));
+                  }}
+                />
+                <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
+                  {lang === 'th'
+                    ? '* เบอร์ TrueMoney Wallet ปลายทางสำหรับรับเงินซองอั่งเปา (มีผลทันทีหลังกดบันทึก ไม่ต้องรีสตาร์ทบอท)'
+                    : '* Target TrueMoney Wallet phone number for voucher redemption (takes effect immediately)'}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>
                   {lang === 'th' ? 'โดเมนสาธารณะ (Public Web URL)' : 'Public Web URL'}
                 </label>
                 <input
