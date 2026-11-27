@@ -1439,11 +1439,11 @@ export default function TopupView({ lang, onToast }) {
                   {lang === 'th' ? 'รหัสชวนเพื่อน (ถ้ามี)' : 'Referral Code (Optional)'}
                 </label>
                 {guildData?.referralConfig?.enabled === false ? (
-                  <div style={{ padding: '8px 12px', background: 'rgba(255, 51, 75, 0.08)', border: '1px solid rgba(255, 51, 75, 0.25)', borderRadius: 8, fontSize: 11.5, color: 'var(--red-alert)' }}>
+                  <div style={{ padding: '9px 12px', background: 'rgba(255, 255, 255, 0.025)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: 10, fontSize: 12, color: 'var(--text-dim)' }}>
                     {lang === 'th' ? 'แคมเปญชวนเพื่อนปิดรับสิทธิ์ชั่วคราวครับ' : 'Referral program is temporarily paused'}
                   </div>
                 ) : (guildData?.referralConfig?.expiresAt && Date.now() > guildData.referralConfig.expiresAt) ? (
-                  <div style={{ padding: '8px 12px', background: 'rgba(255, 51, 75, 0.08)', border: '1px solid rgba(255, 51, 75, 0.25)', borderRadius: 8, fontSize: 11.5, color: 'var(--red-alert)' }}>
+                  <div style={{ padding: '9px 12px', background: 'rgba(255, 255, 255, 0.025)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: 10, fontSize: 12, color: 'var(--text-dim)' }}>
                     {lang === 'th'
                       ? `โปรโมชั่นโค้ดชวนเพื่อนหมดเขตแล้ว (${new Date(guildData.referralConfig.expiresAt).toLocaleDateString('th-TH')})`
                       : `Referral promo has ended (${new Date(guildData.referralConfig.expiresAt).toLocaleDateString()})`}
@@ -1718,7 +1718,7 @@ export default function TopupView({ lang, onToast }) {
               id: 'nonrefundable',
               title: lang === 'th' ? '2. อายุของยอดสะสมและนโยบายไม่คืนเงิน (Pot Validity & Non-refundable)' : '2. Pot Validity & Non-refundable Policy',
               preview: lang === 'th' ? 'ยอดสะสมที่ยังไม่ครบรอบมีอายุ 60 วันนับจากการเติมล่าสุด และขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี' : 'Unfinished pots expire after 60 days of inactivity. All contributions are strictly non-refundable.',
-              content: lang === 'th' ? 'ยอดเงินสะสมที่ยังไม่ครบตามเกณฑ์ปลดล็อกของรอบ จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ YouTube)' : 'Pending balances below the current cycle threshold expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'
+              content: lang === 'th' ? 'ยอดเงินสะสมที่ยังไม่ครบตามเกณฑ์ปลดล็อกของรอบ จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ แอพที่เกี่ยวข้อง)' : 'Pending balances below the current cycle threshold expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'
             },
             {
               id: 'support',
@@ -1980,7 +1980,7 @@ export default function TopupView({ lang, onToast }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingLeft: 12 }}>
                   <div>
                     {lang === 'th'
-                      ? 'ยอดเงินสะสมที่ยังไม่ครบตามเกณฑ์ปลดล็อกของรอบ จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ YouTube)'
+                      ? 'ยอดเงินสะสมที่ยังไม่ครบตามเกณฑ์ปลดล็อกของรอบ จะมีอายุ 60 วันนับจากวันที่เติมเงินครั้งล่าสุด หากไม่มีการเติมต่อภายในระยะเวลาดังกล่าว ยอดค้างสะสมจะถูกตัดเข้ากองทุนบำรุงรักษาโครงสร้างพื้นฐานเซิร์ฟเวอร์ และเนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีที่ระบบจำเป็นต้องยุติหรือระงับการให้บริการชั่วคราว/ถาวร อันเนื่องมาจากการเปลี่ยนแปลงนโยบายหรือข้อจำกัดทางเทคนิคของแพลตฟอร์มภายนอก (เช่น Discord หรือ แอพที่เกี่ยวข้อง)'
                       : 'Pending balances below the current cycle threshold expire 60 days after the latest deposit and are transferred to the infrastructure maintenance fund if left inactive. Furthermore, because donations are immediately allocated toward upstream node operations, all contributions are non-refundable under any circumstances, including temporary or permanent service cessations arising from upstream platform policy shifts.'}
                   </div>
                 </div>
