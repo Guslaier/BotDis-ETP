@@ -101,14 +101,13 @@ body {
   animation: entranceFade 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Studio Audio Panels & Decks */
+/* Surface Panels */
 .glass-panel {
-  background: linear-gradient(180deg, rgba(14, 20, 34, 0.94) 0%, rgba(10, 15, 26, 0.98) 100%);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(20px);
-  border-radius: 18px;
-  box-shadow: 0 12px 36px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+  background: #0C111C;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  transition: border-color 0.2s ease;
 }
 
 .glass-panel:hover {
@@ -116,34 +115,32 @@ body {
 }
 
 .deck-panel-highlight {
-  background: linear-gradient(160deg, rgba(0, 255, 135, 0.05) 0%, rgba(14, 20, 34, 0.98) 100%);
-  border: 1px solid rgba(0, 255, 135, 0.25);
-  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7), 0 0 24px rgba(0, 255, 135, 0.06), inset 0 1px 0 rgba(0, 255, 135, 0.15);
+  background: #0D151B;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
 }
 
-/* Audio Signal Badges */
+/* Status Badges */
 .slime-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(0, 255, 135, 0.08);
-  color: var(--slime-green);
-  border: 1px solid rgba(0, 255, 135, 0.28);
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #34D399;
+  border: 1px solid rgba(16, 185, 129, 0.28);
 }
 
 .slime-badge::before {
   content: '';
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--slime-green);
-  box-shadow: 0 0 8px var(--slime-green);
-  animation: pulseSignal 2s infinite ease-in-out;
+  background: #34D399;
 }
 
 .slime-badge-danger {
