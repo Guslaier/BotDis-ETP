@@ -1,4 +1,5 @@
 const { execFile } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const proxyManager = require('./proxyManager');
@@ -6,6 +7,7 @@ const proxyManager = require('./proxyManager');
 class LyricsHelper {
     constructor() {
         this.cache = new Map();
+        this._binChecked = false;
         this.binPath = path.resolve(__dirname, process.platform === 'win32' ? '../../bin/yt-dlp.exe' : '../../bin/yt-dlp');
     }
 
@@ -102,36 +104,44 @@ class LyricsHelper {
 
     async _fetchFromYouTube(uri) {
         return new Promise((resolve) => {
-            const args = [
-                '--js-runtimes', 'node',
-                '--dump-json',
-                '--no-playlist',
-                '--no-warnings',
-                '--socket-timeout', '6'
-            ];
+            try {
+                const args = [
+                    '--js-runtimes', 'node',
+                    '--dump-json',
+                    '--no-playlist',
+                    '--no-warnings',
+                    '--socket-timeout', '6'
+                ];
 
-            const networkArgs = proxyManager.getNetworkArgs();
-            if (networkArgs.length > 0) {
-                args.push(...networkArgs);
-            }
-
-            args.push(uri);
-
-            if (process.platform !== 'win32' && fs.existsSync(this.binPath)) {
-                try { fs.chmodSync(this.binPath, 0o755); } catch {}
-            }
-
-            execFile(this.binPath, args, { maxBuffer: 4 * 1024 * 1024, timeout: 12000, windowsHide: true }, (err, stdout) => {
-                if (err || !stdout) return resolve(null);
-                try {
-                    const j = JSON.parse(stdout);
-                    const desc = j.description || '';
-                    const lyrics = this._extractLyricsFromDescription(desc);
-                    resolve(lyrics);
-                } catch {
-                    resolve(null);
+                const networkArgs = proxyManager.getNetworkArgs();
+                if (networkArgs.length > 0) {
+                    args.push(...networkArgs);
                 }
-            });
+
+                args.push(uri);
+
+                if (!this._binChecked) {
+                    this._binChecked = true;
+                    if (process.platform !== 'win32' && fs.existsSync(this.binPath)) {
+                        try { fs.chmodSync(this.binPath, 0o755); } catch {}
+                    }
+                }
+
+                execFile(this.binPath, args, { maxBuffer: 4 * 1024 * 1024, timeout: 12000, windowsHide: true }, (err, stdout) => {
+                    if (err || !stdout) return resolve(null);
+                    try {
+                        const j = JSON.parse(stdout);
+                        const desc = j.description || '';
+                        const lyrics = this._extractLyricsFromDescription(desc);
+                        resolve(lyrics);
+                    } catch {
+                        resolve(null);
+                    }
+                });
+            } catch (err) {
+                console.error('[LyricsHelper] YouTube fetch error:', err.message);
+                resolve(null);
+            }
         });
     }
 

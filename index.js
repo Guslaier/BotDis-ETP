@@ -604,27 +604,34 @@ client.on('interactionCreate', async interaction => {
                     });
                 }
                 await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-                const track = player.queue.current;
-                const lyricsHelper = require('./src/helpers/lyricsHelper');
-                const data = await lyricsHelper.getLyrics(track);
+                try {
+                    const track = player.queue.current;
+                    const data = await lyricsHelper.getLyrics(track);
 
-                if (!data || !data.lyrics) {
+                    if (!data || !data.lyrics) {
+                        return interaction.followUp({
+                            content: i18n.t(guildId, 'LYRICS_NOT_FOUND', { title: track?.title || 'Unknown' }),
+                            flags: MessageFlags.Ephemeral
+                        });
+                    }
+
+                    let text = data.lyrics;
+                    if (text.length > 4000) text = text.slice(0, 3995) + '...';
+
+                    const embed = new EmbedBuilder()
+                        .setColor('#FF69B4')
+                        .setTitle(i18n.t(guildId, 'LYRICS_TITLE', { title: data.title || track?.title || 'Unknown' }))
+                        .setDescription(text)
+                        .setFooter({ text: i18n.t(guildId, 'LYRICS_SOURCE', { source: data.source }) });
+
+                    return interaction.followUp({ embeds: [embed], flags: MessageFlags.Ephemeral });
+                } catch (err) {
+                    console.error('[music_lyrics] Error:', err.message);
                     return interaction.followUp({
-                        content: i18n.t(guildId, 'LYRICS_NOT_FOUND', { title: track.title }),
+                        content: i18n.t(guildId, 'LYRICS_ERROR'),
                         flags: MessageFlags.Ephemeral
-                    });
+                    }).catch(() => {});
                 }
-
-                let text = data.lyrics;
-                if (text.length > 4000) text = text.slice(0, 3995) + '...';
-
-                const embed = new EmbedBuilder()
-                    .setColor('#FF69B4')
-                    .setTitle(i18n.t(guildId, 'LYRICS_TITLE', { title: data.title || track.title }))
-                    .setDescription(text)
-                    .setFooter({ text: i18n.t(guildId, 'LYRICS_SOURCE', { source: data.source }) });
-
-                return interaction.followUp({ embeds: [embed], flags: MessageFlags.Ephemeral });
             }
             case 'music_favorite': {
                 const guildId = interaction.guildId;
@@ -1085,6 +1092,12 @@ function handleGracefulShutdown(signal) {
 
 process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
+process.on('unhandledRejection', (err) => {
+    console.error('[Process] Unhandled Promise Rejection:', err?.stack || err);
+});
+client.on('error', (err) => {
+    console.error('[DiscordClient] Client error:', err?.message || err);
+});
 
 (async () => {
     const isReady = await runStartupCheck();
