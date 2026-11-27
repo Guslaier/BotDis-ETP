@@ -1123,11 +1123,11 @@ export default function TopupView({ lang, onToast }) {
           {/* Segmented Form Tabs: TrueMoney Voucher | Promo Drop */}
           <div style={{
             display: 'flex',
-            gap: 8,
-            background: 'rgba(255, 255, 255, 0.04)',
+            gap: 4,
+            background: 'rgba(255, 255, 255, 0.035)',
             padding: 3,
-            borderRadius: 10,
-            border: '1px solid var(--border-subtle)',
+            borderRadius: 9,
+            border: '1px solid rgba(255, 255, 255, 0.08)',
             marginBottom: 18
           }}>
             <button
@@ -1135,23 +1135,22 @@ export default function TopupView({ lang, onToast }) {
               onClick={() => setFormTab('voucher')}
               style={{
                 flex: 1,
-                padding: '9px 12px',
-                borderRadius: 8,
-                border: formTab === 'voucher' ? '1px solid rgba(0, 255, 135, 0.35)' : '1px solid transparent',
-                background: formTab === 'voucher' ? 'rgba(0, 255, 135, 0.12)' : 'transparent',
-                color: formTab === 'voucher' ? 'var(--slime-green)' : 'var(--text-sub)',
-                fontWeight: formTab === 'voucher' ? 700 : 500,
+                padding: '8px 12px',
+                borderRadius: 7,
+                border: '1px solid transparent',
+                background: formTab === 'voucher' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
+                color: formTab === 'voucher' ? '#FFFFFF' : 'var(--text-sub)',
+                fontWeight: formTab === 'voucher' ? 600 : 500,
                 fontSize: 12.5,
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 7,
-                boxShadow: formTab === 'voucher' ? '0 2px 8px rgba(0, 255, 135, 0.2)' : 'none'
+                gap: 7
               }}
             >
-              <IconTrueMoneyVoucher size={18} />
+              <IconTrueMoneyVoucher size={17} />
               <span>{lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney Voucher'}</span>
             </button>
 
@@ -1160,11 +1159,11 @@ export default function TopupView({ lang, onToast }) {
               onClick={() => setFormTab('promo')}
               style={{
                 flex: 1,
-                padding: '9px 12px',
-                borderRadius: 8,
-                border: formTab === 'promo' ? '1px solid rgba(255, 255, 255, 0.16)' : '1px solid transparent',
+                padding: '8px 12px',
+                borderRadius: 7,
+                border: '1px solid transparent',
                 background: formTab === 'promo' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                color: formTab === 'promo' ? '#FFF' : 'var(--text-sub)',
+                color: formTab === 'promo' ? '#FFFFFF' : 'var(--text-sub)',
                 fontWeight: formTab === 'promo' ? 600 : 500,
                 fontSize: 12.5,
                 cursor: 'pointer',
@@ -1172,8 +1171,7 @@ export default function TopupView({ lang, onToast }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
-                boxShadow: formTab === 'promo' ? '0 2px 6px rgba(0, 0, 0, 0.35)' : 'none'
+                gap: 6
               }}
             >
               <IconGift size={14} />
