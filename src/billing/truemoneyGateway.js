@@ -103,7 +103,7 @@ class TrueMoneyGateway {
 
     _executeProductionRedeem(voucherCode) {
         return new Promise((resolve) => {
-            const config = dbManager.get('billingConfig') || {};
+            const config = dbManager.get('billingConfig', 'config') || {};
             const phoneNumber = config.phoneNumber || process.env.TMW_PHONE_NUMBER || '';
 
             if (!phoneNumber || phoneNumber.length < 9) {
