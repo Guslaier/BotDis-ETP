@@ -9,7 +9,14 @@ const DEFAULT_VOLUME = parseInt(process.env.DEFAULT_VOLUME, 10) || 100;
 class SettingsManager {
     constructor() {
         this.cache = new Map();
+        this._dirty = false;
+        this._saveTimer = null;
+        this._saving = false;
         this._init();
+
+        process.on('exit', () => {
+            this.flushSync();
+        });
     }
 
     _init() {
@@ -30,14 +37,51 @@ class SettingsManager {
     }
 
     _save() {
+        this._dirty = true;
+        if (this._saveTimer) return;
+        this._saveTimer = setTimeout(() => {
+            this._saveTimer = null;
+            this._flushAsync();
+        }, 200);
+        if (this._saveTimer.unref) this._saveTimer.unref();
+    }
+
+    async _flushAsync() {
+        if (!this._dirty) return;
+        if (this._saving) {
+            this._save();
+            return;
+        }
+        this._saving = true;
+        this._dirty = false;
         try {
-            const obj = {};
-            for (const [guildId, settings] of this.cache.entries()) {
-                obj[guildId] = settings;
-            }
-            fs.writeFileSync(filePath, JSON.stringify(obj, null, 2), 'utf8');
+            const obj = Object.fromEntries(this.cache.entries());
+            const tempPath = `${filePath}.tmp`;
+            await fs.promises.writeFile(tempPath, JSON.stringify(obj, null, 2), 'utf8');
+            await fs.promises.rename(tempPath, filePath);
         } catch (err) {
-            console.error('[SettingsManager] Save error:', err.message);
+            console.error('[SettingsManager] Async save error:', err.message);
+            this._dirty = true;
+        } finally {
+            this._saving = false;
+            if (this._dirty && !this._saveTimer) this._save();
+        }
+    }
+
+    flushSync() {
+        if (!this._dirty) return;
+        if (this._saveTimer) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = null;
+        }
+        this._dirty = false;
+        try {
+            const obj = Object.fromEntries(this.cache.entries());
+            const tempPath = `${filePath}.tmp`;
+            fs.writeFileSync(tempPath, JSON.stringify(obj, null, 2), 'utf8');
+            fs.renameSync(tempPath, filePath);
+        } catch (err) {
+            console.error('[SettingsManager] Sync flush error:', err.message);
         }
     }
 

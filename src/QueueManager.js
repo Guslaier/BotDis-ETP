@@ -11,12 +11,45 @@ const settingsManager = require('./helpers/settingsManager');
 const binPath = path.resolve(__dirname, process.platform === 'win32' ? '../bin/yt-dlp.exe' : '../bin/yt-dlp');
 const cacheDir = path.resolve(__dirname, '../music_cache');
 
+let _binExecutableChecked = false;
 function ensureExecutable(targetPath) {
+    if (_binExecutableChecked) return;
+    _binExecutableChecked = true;
     if (process.platform !== 'win32' && fs.existsSync(targetPath)) {
         try { fs.chmodSync(targetPath, 0o755); } catch {}
     }
 }
 ensureExecutable(binPath);
+
+function slimTrackRawData(d) {
+    if (!d || typeof d !== 'object') return d;
+    if (d._type === 'playlist' && Array.isArray(d.entries)) {
+        return {
+            _type: 'playlist',
+            title: d.title,
+            entries: d.entries.map(slimTrackRawData)
+        };
+    }
+    return {
+        id: d.id,
+        identifier: d.identifier,
+        title: d.title,
+        uploader: d.uploader,
+        channel: d.channel,
+        author: d.author,
+        artist: d.artist,
+        extractor: d.extractor,
+        extractor_key: d.extractor_key,
+        url: d.url,
+        webpage_url: d.webpage_url,
+        uri: d.uri,
+        duration: d.duration,
+        length: d.length,
+        thumbnail: d.thumbnail || (Array.isArray(d.thumbnails) && d.thumbnails.length ? d.thumbnails[d.thumbnails.length - 1].url : null),
+        is_live: d.is_live,
+        live_status: d.live_status
+    };
+}
 
 class Track {
     constructor(data, requester) {
@@ -63,6 +96,8 @@ class QueueManager extends EventEmitter {
         this._searchQueue = [];
         this._activeSearches = 0;
         this._maxConcurrentSearches = 2; // Limit concurrent yt-dlp child processes to preserve RAM
+        this._searchCache = new Map();
+        this._inFlightSearches = new Map();
 
         // Pin active tracks during playback so LRU eviction never deletes them
         this.on('playerStart', (player, track) => {
@@ -118,14 +153,28 @@ class QueueManager extends EventEmitter {
     }
 
     /**
-     * Executes yt-dlp metadata extraction with concurrency limiter.
-     * Uses fast timeout, js runtime, and verified proxy/VPN.
+     * Executes yt-dlp metadata extraction with LRU cache, in-flight deduplication, and concurrency limiter.
      */
     _fetchYtDlpJson(query, isPlaylist = false, limit = 25) {
-        return new Promise((resolve) => {
+        const itemLimit = Math.max(5, Math.min(limit || 25, 100));
+        const cacheKey = `${query}|${isPlaylist ? itemLimit : 0}`;
+        const now = Date.now();
+        const cached = this._searchCache.get(cacheKey);
+        if (cached && cached.expiresAt > now) {
+            this._searchCache.delete(cacheKey);
+            this._searchCache.set(cacheKey, cached);
+            return Promise.resolve(cached.data);
+        } else if (cached) {
+            this._searchCache.delete(cacheKey);
+        }
+
+        if (this._inFlightSearches.has(cacheKey)) {
+            return this._inFlightSearches.get(cacheKey);
+        }
+
+        const searchPromise = new Promise((resolve) => {
             const execute = () => {
                 this._activeSearches++;
-                const itemLimit = Math.max(5, Math.min(limit || 25, 100));
                 const args = [
                     '-J',
                     '--no-warnings',
@@ -185,11 +234,21 @@ class QueueManager extends EventEmitter {
                         return resolve(null);
                     }
                     try {
-                        const data = JSON.parse(stdout);
+                        const rawParsed = JSON.parse(stdout);
+                        const slimData = slimTrackRawData(rawParsed);
                         if (activeProxy) {
                             proxyManager.reportSuccess(activeProxy, Date.now() - startTime);
                         }
-                        resolve(data);
+                        const hasValidContent = slimData && (slimData._type === 'playlist' ? (slimData.entries && slimData.entries.length > 0) : Boolean(slimData.id || slimData.url || slimData.uri));
+                        if (hasValidContent) {
+                            if (this._searchCache.size >= 150) {
+                                const oldest = this._searchCache.keys().next().value;
+                                this._searchCache.delete(oldest);
+                            }
+                            const ttlMs = isPlaylist ? 10 * 60 * 1000 : 15 * 60 * 1000;
+                            this._searchCache.set(cacheKey, { data: slimData, expiresAt: Date.now() + ttlMs });
+                        }
+                        resolve(slimData);
                     } catch {
                         if (activeProxy) {
                             proxyManager.reportFailure(activeProxy, 'JSON parse error');
@@ -204,7 +263,12 @@ class QueueManager extends EventEmitter {
             } else {
                 this._searchQueue.push(execute);
             }
+        }).finally(() => {
+            this._inFlightSearches.delete(cacheKey);
         });
+
+        this._inFlightSearches.set(cacheKey, searchPromise);
+        return searchPromise;
     }
 
     _processNextSearch() {

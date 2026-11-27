@@ -94,22 +94,46 @@ class CacheManager {
         this._activeTasks = new Map();
         this._spawnQueue = [];
         this._taskIdCounter = 0;
+        this.metaCache = new Map();
+        this._cachedStats = null;
+        this._cachedStatsAt = 0;
+        this._lastSweepAt = 0;
+        this._binChmodDone = false;
+        this._httpAgent = null;
         console.log(`[CacheManager] Stream Guard Active (Initial Max Spawns: ${this.maxConcurrentSpawns} [${configuredSpawns > 0 ? 'Manual .env' : 'Auto-Tuned'}])`);
     }
 
+    _normalizePinKey(identifier) {
+        if (!identifier) return null;
+        const str = String(identifier);
+        return /^[a-f0-9]{32}$/.test(str) ? str : this.getTrackHash(str);
+    }
+
     pinTrack(identifier) {
-        if (!identifier) return;
-        this.pinnedTracks.add(identifier);
+        const key = this._normalizePinKey(identifier);
+        if (!key) return;
+        this.pinnedTracks.add(key);
     }
 
     unpinTrack(identifier) {
-        if (!identifier) return;
-        this.pinnedTracks.delete(identifier);
+        const key = this._normalizePinKey(identifier);
+        if (!key) return;
+        this.pinnedTracks.delete(key);
     }
 
     isPinned(identifier) {
-        if (!identifier) return false;
-        return this.pinnedTracks.has(identifier);
+        const key = this._normalizePinKey(identifier);
+        if (!key) return false;
+        return this.pinnedTracks.has(key);
+    }
+
+    maybeRunGc() {
+        if (!global.gc) return;
+        const mem = process.memoryUsage();
+        // Avoid Stop-The-World full GC pauses during active audio streams unless heap is high
+        if (this.pinnedTracks.size === 0 || mem.heapUsed > 58 * 1024 * 1024) {
+            global.gc();
+        }
     }
 
     getCurrentMaxSpawns() {
@@ -226,6 +250,8 @@ class CacheManager {
     }
 
     _ensureExecutable() {
+        if (this._binChmodDone) return;
+        this._binChmodDone = true;
         if (process.platform !== 'win32' && fs.existsSync(this.binPath)) {
             try { fs.chmodSync(this.binPath, 0o755); } catch {}
         }
@@ -245,8 +271,17 @@ class CacheManager {
 
     saveTrackMeta(identifier, meta) {
         try {
-            const metaPath = this.getTrackMetaPath(identifier);
-            fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), 'utf-8');
+            const hash = this.getTrackHash(identifier);
+            if (this.metaCache.size >= 300) {
+                const oldestKey = this.metaCache.keys().next().value;
+                this.metaCache.delete(oldestKey);
+            }
+            this.metaCache.set(hash, meta);
+            this._cachedStats = null;
+            const metaPath = path.join(this.cacheDir, `${hash}.meta.json`);
+            fs.promises.writeFile(metaPath, JSON.stringify(meta), 'utf-8').catch((err) => {
+                console.error('[CacheManager] Failed to save track meta:', err.message);
+            });
         } catch (err) {
             console.error('[CacheManager] Failed to save track meta:', err.message);
         }
@@ -254,10 +289,20 @@ class CacheManager {
 
     getTrackMeta(identifier) {
         try {
-            const metaPath = this.getTrackMetaPath(identifier);
+            const hash = this.getTrackHash(identifier);
+            if (this.metaCache.has(hash)) {
+                return this.metaCache.get(hash);
+            }
+            const metaPath = path.join(this.cacheDir, `${hash}.meta.json`);
             if (!fs.existsSync(metaPath)) return null;
             const content = fs.readFileSync(metaPath, 'utf-8');
-            return JSON.parse(content);
+            const parsed = JSON.parse(content);
+            if (this.metaCache.size >= 300) {
+                const oldestKey = this.metaCache.keys().next().value;
+                this.metaCache.delete(oldestKey);
+            }
+            this.metaCache.set(hash, parsed);
+            return parsed;
         } catch {
             return null;
         }
@@ -444,11 +489,17 @@ class CacheManager {
 
         // Remote Audio Node routing (Scale-Out Cluster)
         if (options && options.node && options.node.type === 'remote' && options.node.status === 'online') {
-            try {
-                console.log(`[CacheManager:Stream] Routing track "${track.title}" through remote node: ${options.node.name} (${options.node.host}:${options.node.port})`);
-                return await this._streamFromRemoteNode(options.node, track, seekSeconds, volume, onSpawn, filter, bitrate);
-            } catch (remoteErr) {
-                console.warn(`[CacheManager] Remote node stream failed for "${track.title}", falling back to local:`, remoteErr.message);
+            const nodeRouter = require('./cluster/NodeRouter');
+            if (!nodeRouter.isNodeStreamHealthy || nodeRouter.isNodeStreamHealthy(options.node)) {
+                try {
+                    console.log(`[CacheManager:Stream] Routing track "${track.title}" through remote node: ${options.node.name} (${options.node.host}:${options.node.port})`);
+                    const remoteStream = await this._streamFromRemoteNode(options.node, track, seekSeconds, volume, onSpawn, filter, bitrate);
+                    if (nodeRouter.reportStreamSuccess) nodeRouter.reportStreamSuccess(options.node.id);
+                    return remoteStream;
+                } catch (remoteErr) {
+                    if (nodeRouter.reportStreamFailure) nodeRouter.reportStreamFailure(options.node.id, remoteErr.message);
+                    console.warn(`[CacheManager] Remote node stream failed for "${track.title}", falling back to local:`, remoteErr.message);
+                }
             }
         }
 
@@ -797,6 +848,9 @@ class CacheManager {
 
     _streamFromRemoteNode(node, track, seekSeconds = 0, volume = 100, onSpawn = null, filter = 'off', bitrate = '64k') {
         const http = require('http');
+        if (!this._httpAgent) {
+            this._httpAgent = new http.Agent({ keepAlive: true, maxSockets: 32, keepAliveMsecs: 15000 });
+        }
         return new Promise((resolve, reject) => {
             const identifier = track.identifier || crypto.createHash('md5').update(track.uri || '').digest('hex').slice(0, 20);
             const durationSec = track.duration || (track.length ? Math.round(track.length / 1000) : 0);
@@ -811,12 +865,13 @@ class CacheManager {
                 bitrate: String(bitrate)
             });
 
-            const remoteTimeoutMs = parseInt(process.env.REMOTE_NODE_TIMEOUT_MS || '30000', 10);
+            const remoteTimeoutMs = parseInt(process.env.REMOTE_NODE_TIMEOUT_MS || '10000', 10);
             const req = http.request({
                 hostname: node.host,
                 port: node.port || 2333,
                 path: `/api/node/stream?${queryParams.toString()}`,
                 method: 'GET',
+                agent: this._httpAgent,
                 timeout: remoteTimeoutMs,
                 headers: {
                     'x-node-secret': process.env.NODE_AUTH_SECRET || ''
@@ -1052,13 +1107,14 @@ class CacheManager {
             }
 
             if (fs.existsSync(targetPath)) {
+                this._cachedStats = null;
                 return targetPath;
             }
             throw new Error(`Cached file not found at ${targetPath}`);
         } finally {
             releaseSlot();
             this.downloadPromises.delete(trackHash);
-            if (global.gc) global.gc();
+            this.maybeRunGc();
             this.cleanOldCache();
         }
     })();
@@ -1068,13 +1124,18 @@ class CacheManager {
     }
 
     /**
-     * Proactive LRU Sweeper with High-Watermark (85%) & Active Stream Pinning:
-     * Enforces strict disk quota (default 350MB) and never deletes currently active streams.
+     * Proactive LRU Sweeper with High-Watermark (85%), Active Stream Pinning,
+     * Zombie .part/.ytdl Cleanup, and Dynamic OS Free-Disk Floor Guard.
      */
-    cleanOldCache(maxAgeHours = null) {
+    cleanOldCache(maxAgeHours = null, force = false) {
         try {
-            if (!fs.existsSync(this.cacheDir)) return;
             const now = Date.now();
+            if (!force && maxAgeHours === null && (now - this._lastSweepAt < 30000)) {
+                return;
+            }
+            this._lastSweepAt = now;
+
+            if (!fs.existsSync(this.cacheDir)) return;
             const ageHours = maxAgeHours !== null 
                 ? maxAgeHours 
                 : parseFloat(process.env.CACHE_MAX_AGE_HOURS || '6');
@@ -1085,8 +1146,24 @@ class CacheManager {
             const fileStats = [];
 
             for (const file of files) {
-                if (!file.endsWith('.opus') && !file.endsWith('.webm') && !file.endsWith('.m4a') && !file.endsWith('.mp3')) continue;
                 const fullPath = path.join(this.cacheDir, file);
+
+                // Clean stale .part / .ytdl / .temp files from preempted/aborted downloads (>10 mins old)
+                if (file.endsWith('.part') || file.endsWith('.ytdl') || file.endsWith('.temp')) {
+                    try {
+                        const baseHash = file.split('.')[0];
+                        if (!this.downloadPromises.has(baseHash)) {
+                            const stats = fs.statSync(fullPath);
+                            if (now - stats.mtimeMs > 10 * 60 * 1000) {
+                                fs.unlinkSync(fullPath);
+                                this._cachedStats = null;
+                            }
+                        }
+                    } catch {}
+                    continue;
+                }
+
+                if (!file.endsWith('.opus') && !file.endsWith('.webm') && !file.endsWith('.m4a') && !file.endsWith('.mp3')) continue;
                 const fileIdentifier = path.basename(file, path.extname(file));
 
                 try {
@@ -1097,8 +1174,10 @@ class CacheManager {
                     if (now - stats.mtimeMs > maxAgeMs && !isPinned) {
                         try {
                             fs.unlinkSync(fullPath);
+                            this.metaCache.delete(fileIdentifier);
                             const metaPath = path.join(this.cacheDir, `${fileIdentifier}.meta.json`);
                             if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
+                            this._cachedStats = null;
                         } catch {}
                     } else {
                         totalSizeBytes += stats.size;
@@ -1119,15 +1198,30 @@ class CacheManager {
                     const baseHash = file.slice(0, -10);
                     const audioPath = path.join(this.cacheDir, `${baseHash}.opus`);
                     if (!fs.existsSync(audioPath)) {
+                        this.metaCache.delete(baseHash);
                         try { fs.unlinkSync(path.join(this.cacheDir, file)); } catch {}
                     }
                 }
             }
 
-            const maxMb = parseInt(process.env.CACHE_MAX_SIZE_MB || '350', 10);
-            const maxCacheBytes = maxMb * 1024 * 1024;
-            const highWatermarkBytes = Math.round(maxCacheBytes * 0.85); // 85% High Watermark
-            const lowWatermarkBytes = Math.round(maxCacheBytes * 0.60); // 60% Low Watermark
+            const configuredMaxMb = parseInt(process.env.CACHE_MAX_SIZE_MB || '350', 10);
+            let effectiveMaxBytes = configuredMaxMb * 1024 * 1024;
+
+            // Dynamic OS Free-Disk Safety Floor: always preserve at least 450MB free disk headroom on small VPS disks
+            try {
+                if (fs.statfsSync) {
+                    const fsStats = fs.statfsSync(this.cacheDir);
+                    const freeDiskBytes = Number(fsStats.bavail) * Number(fsStats.bsize);
+                    const minFreeHeadroomBytes = 450 * 1024 * 1024;
+                    const maxAllowedByDisk = Math.max(64 * 1024 * 1024, (freeDiskBytes + totalSizeBytes) - minFreeHeadroomBytes);
+                    if (maxAllowedByDisk < effectiveMaxBytes) {
+                        effectiveMaxBytes = maxAllowedByDisk;
+                    }
+                }
+            } catch {}
+
+            const highWatermarkBytes = Math.round(effectiveMaxBytes * 0.85); // 85% High Watermark
+            const lowWatermarkBytes = Math.round(effectiveMaxBytes * 0.60); // 60% Low Watermark
 
             // If total cache size exceeds 85%, proactively evict unpinned files by LRU down to 60%
             if (totalSizeBytes > highWatermarkBytes) {
@@ -1141,6 +1235,7 @@ class CacheManager {
 
                     try {
                         fs.unlinkSync(item.path);
+                        this.metaCache.delete(item.identifier);
                         const metaPath = path.join(this.cacheDir, `${item.identifier}.meta.json`);
                         if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
                         totalSizeBytes -= item.size;
@@ -1149,7 +1244,8 @@ class CacheManager {
                     } catch {}
                 }
                 if (evictedCount > 0) {
-                    console.log(`[CacheManager:LRU] High-watermark reached (85%). Evicted ${evictedCount} unpinned files (${(evictedBytes / 1024 / 1024).toFixed(1)}MB). Remaining: ${(totalSizeBytes / 1024 / 1024).toFixed(1)}MB / ${maxMb}MB`);
+                    this._cachedStats = null;
+                    console.log(`[CacheManager:LRU] High-watermark reached. Evicted ${evictedCount} unpinned files (${(evictedBytes / 1024 / 1024).toFixed(1)}MB). Remaining: ${(totalSizeBytes / 1024 / 1024).toFixed(1)}MB / ${Math.round(effectiveMaxBytes / 1024 / 1024)}MB`);
                 }
             }
         } catch (err) {
@@ -1158,9 +1254,14 @@ class CacheManager {
     }
 
     getCacheStats() {
+        const now = Date.now();
+        if (this._cachedStats && (now - this._cachedStatsAt < 5000)) {
+            return this._cachedStats;
+        }
         try {
+            const maxMb = parseInt(process.env.CACHE_MAX_SIZE_MB || '350', 10);
             if (!fs.existsSync(this.cacheDir)) {
-                return { usedBytes: 0, usedMb: 0, maxMb: parseInt(process.env.CACHE_MAX_SIZE_MB || '350', 10), files: 0 };
+                return { usedBytes: 0, usedMb: 0, maxMb, files: 0 };
             }
             const files = fs.readdirSync(this.cacheDir);
             let totalSizeBytes = 0;
@@ -1174,41 +1275,59 @@ class CacheManager {
                     } catch {}
                 }
             }
-            const maxMb = parseInt(process.env.CACHE_MAX_SIZE_MB || '350', 10);
-            return {
+            const result = {
                 usedBytes: totalSizeBytes,
                 usedMb: Math.round(totalSizeBytes / (1024 * 1024)),
                 maxMb,
                 files: fileCount
             };
+            this._cachedStats = result;
+            this._cachedStatsAt = now;
+            return result;
         } catch {
             return { usedBytes: 0, usedMb: 0, maxMb: 350, files: 0 };
         }
     }
+
     clearAllCache() {
         try {
-            if (!fs.existsSync(this.cacheDir)) return { freedMb: 0, filesRemoved: 0 };
+            if (!fs.existsSync(this.cacheDir)) return { freedMb: 0, filesRemoved: 0, deletedFiles: 0 };
             const files = fs.readdirSync(this.cacheDir);
             let freedBytes = 0;
             let filesRemoved = 0;
             for (const file of files) {
-                if (file.endsWith('.opus') || file.endsWith('.m4a') || file.endsWith('.mp3')) {
-                    const fullPath = path.join(this.cacheDir, file);
+                const fullPath = path.join(this.cacheDir, file);
+                if (file.endsWith('.part') || file.endsWith('.ytdl') || file.endsWith('.temp')) {
                     try {
                         const stats = fs.statSync(fullPath);
                         freedBytes += stats.size;
                         fs.unlinkSync(fullPath);
+                    } catch {}
+                    continue;
+                }
+                if (file.endsWith('.opus') || file.endsWith('.m4a') || file.endsWith('.mp3') || file.endsWith('.webm')) {
+                    const fileIdentifier = path.basename(file, path.extname(file));
+                    if (this.isPinned(fileIdentifier)) continue;
+                    try {
+                        const stats = fs.statSync(fullPath);
+                        freedBytes += stats.size;
+                        fs.unlinkSync(fullPath);
+                        this.metaCache.delete(fileIdentifier);
+                        const metaPath = path.join(this.cacheDir, `${fileIdentifier}.meta.json`);
+                        if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
                         filesRemoved++;
                     } catch {}
                 }
             }
+            this._cachedStats = null;
             return {
                 freedMb: Math.round(freedBytes / (1024 * 1024)),
-                filesRemoved
+                filesRemoved,
+                deletedFiles: filesRemoved
             };
         } catch (err) {
             console.error('[CacheManager] Error clearing cache:', err.message);
-            return { freedMb: 0, filesRemoved: 0, error: err.message };
+            return { freedMb: 0, filesRemoved: 0, deletedFiles: 0, error: err.message };
         }
     }
 }

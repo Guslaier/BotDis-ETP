@@ -12,6 +12,10 @@ const settingsManager = require('./src/helpers/settingsManager');
 const i18n = require('./src/helpers/i18nHelper');
 const onboardingHelper = require('./src/helpers/onboardingHelper');
 const featureManager = require('./src/helpers/featureManager');
+const ownerHelper = require('./src/helpers/ownerHelper');
+const banManager = require('./src/moderation/banManager');
+const lyricsHelper = require('./src/helpers/lyricsHelper');
+const dbManager = require('./src/database/dbManager');
 
 const client = new Client({
     intents: [
@@ -21,11 +25,14 @@ const client = new Client({
     ],
     makeCache: Options.cacheWithLimits({
         ApplicationCommandManager: 0,
+        AutoModerationRuleManager: 0,
         BaseGuildEmojiManager: 0,
         GuildBanManager: 0,
+        GuildForumThreadManager: 0,
         GuildInviteManager: 0,
         GuildStickerManager: 0,
         GuildScheduledEventManager: 0,
+        GuildTextThreadManager: 0,
         MessageManager: 0,
         PresenceManager: 0,
         ReactionManager: 0,
@@ -39,6 +46,24 @@ const client = new Client({
         messages: {
             interval: 300,
             lifetime: 60
+        },
+        guildMembers: {
+            interval: 600,
+            filter: () => (member) => {
+                if (member.id === member.client.user?.id) return false;
+                if (member.voice?.channelId) return false;
+                return true;
+            }
+        },
+        users: {
+            interval: 600,
+            filter: () => (user) => {
+                if (user.id === user.client.user?.id) return false;
+                for (const guild of user.client.guilds.cache.values()) {
+                    if (guild.voiceStates?.cache?.has(user.id)) return false;
+                }
+                return true;
+            }
         }
     }
 });
@@ -210,7 +235,7 @@ kazagumo.on("playerException", (player, track, exception) => {
 // Event เมื่อเพลงจบ
 kazagumo.on("playerEnd", (player, track) => {
     console.log(`ℹ️ Player ended track: ${track?.title || 'Track'}`);
-    if (global.gc) global.gc();
+    cacheManager.maybeRunGc();
 });
 
 // Event เมื่อคิวหมด
@@ -228,7 +253,7 @@ kazagumo.on("playerEmpty", player => {
         channel.send({ embeds: [embed] }).catch(() => { });
     }
     player.destroy();
-    if (global.gc) global.gc();
+    cacheManager.maybeRunGc();
 });
 
 client.on('clientReady', async () => {
@@ -242,27 +267,31 @@ client.on('clientReady', async () => {
     }
 
     // Clean old cache at startup and sweep periodically (uses CACHE_MAX_AGE_HOURS from .env)
-    cacheManager.cleanOldCache();
+    cacheManager.cleanOldCache(null, true);
     setInterval(() => {
-        cacheManager.cleanOldCache();
-        if (global.gc) global.gc();
+        cacheManager.cleanOldCache(null, true);
+        cacheManager.maybeRunGc();
     }, 15 * 60 * 1000).unref();
 
     try {
         await client.application.commands.set(commandsData);
         console.log('✅ Successfully reloaded application (/) commands.');
 
-        // Clean up lingering duplicate guild-level commands from previous gupdate calls
-        for (const guild of client.guilds.cache.values()) {
-            try {
-                const guildCmds = await guild.commands.fetch();
-                if (guildCmds && guildCmds.size > 0) {
-                    await guild.commands.set([]);
-                    console.log(`[Commands] Purged ${guildCmds.size} duplicate guild-level commands from: ${guild.name} (${guild.id})`);
+        // Clean up lingering duplicate guild-level commands in parallel batches of 5 (avoids startup waterfall)
+        const guildsArr = Array.from(client.guilds.cache.values());
+        for (let i = 0; i < guildsArr.length; i += 5) {
+            const batch = guildsArr.slice(i, i + 5);
+            await Promise.all(batch.map(async (guild) => {
+                try {
+                    const guildCmds = await guild.commands.fetch();
+                    if (guildCmds && guildCmds.size > 0) {
+                        await guild.commands.set([]);
+                        console.log(`[Commands] Purged ${guildCmds.size} duplicate guild-level commands from: ${guild.name} (${guild.id})`);
+                    }
+                } catch {
+                    // Ignore missing permissions in specific guilds
                 }
-            } catch (err) {
-                // Ignore missing permissions in specific guilds
-            }
+            }));
         }
     } catch (error) {
         console.error(error);
@@ -308,9 +337,7 @@ client.on('messageCreate', async message => {
 client.on('interactionCreate', async interaction => {
     // 0. Guild Ban Guard (Bypassed for Bot Owners)
     if (interaction.guildId) {
-        const ownerHelper = require('./src/helpers/ownerHelper');
         if (!ownerHelper.isOwner(interaction.user?.id)) {
-            const banManager = require('./src/moderation/banManager');
             const banInfo = banManager.getBanInfo(interaction.guildId);
             if (banInfo) {
                 const timeStr = banInfo.isPermanent ? 'ถาวร (Permanent)' : `<t:${Math.floor(banInfo.expiresAt / 1000)}:R> (<t:${Math.floor(banInfo.expiresAt / 1000)}:f>)`;
@@ -1004,6 +1031,27 @@ async function runStartupCheck() {
     console.log('--------------------------------------\n');
     return allGood;
 }
+
+// Graceful Shutdown Handler: flush async JSON stores & disconnect voice channels cleanly
+let _shuttingDown = false;
+function handleGracefulShutdown(signal) {
+    if (_shuttingDown) return;
+    _shuttingDown = true;
+    console.log(`[Shutdown] Received ${signal}. Flushing data stores and closing active voice rooms...`);
+    try {
+        for (const player of kazagumo.players.values()) {
+            try { player.destroy(); } catch {}
+        }
+    } catch {}
+    try { dbManager.flushAllSync(); } catch {}
+    try { settingsManager.flushSync(); } catch {}
+    try { favoriteManager.flushSync(); } catch {}
+    try { client.destroy(); } catch {}
+    process.exit(0);
+}
+
+process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
 
 (async () => {
     const isReady = await runStartupCheck();

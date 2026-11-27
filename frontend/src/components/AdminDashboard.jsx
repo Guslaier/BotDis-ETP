@@ -285,8 +285,11 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
     }
   };
 
+  const isFetchingOverviewRef = useRef(false);
+
   const fetchData = async () => {
-    if (!token) return;
+    if (!token || isFetchingOverviewRef.current) return;
+    isFetchingOverviewRef.current = true;
     try {
       const res = await fetch('/api/admin/overview', {
         headers: { Authorization: `Bearer ${token}` }
@@ -332,13 +335,25 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      isFetchingOverviewRef.current = false;
     }
   };
 
   useEffect(() => {
     fetchData();
-    const timer = setInterval(fetchData, 4000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchData();
+    }, 5000);
+    const handleVisibility = () => {
+      if (!document.hidden) fetchData();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [token]);
 
   // Node Actions

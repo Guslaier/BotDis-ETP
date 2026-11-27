@@ -403,7 +403,7 @@ class Player {
 
             const nodeRouter = require('./cluster/NodeRouter');
             const isSupporter = subscriptionManager.isSupporter(this.guildId);
-            if (!this.node || this.node.status !== 'online' || this.node.type === 'local') {
+            if (!this.node || this.node.status !== 'online' || this.node.type === 'local' || (nodeRouter.isNodeStreamHealthy && !nodeRouter.isNodeStreamHealthy(this.node))) {
                 const bestNode = nodeRouter.selectBestNode(this.guildId, isSupporter);
                 if (bestNode) this.node = bestNode;
             }
@@ -553,15 +553,6 @@ class Player {
         if (this._destroyed) return;
         this._intentionalStop = true;
         this._isStopping = true;
-        if (this._actionDebounceTimer) {
-            clearTimeout(this._actionDebounceTimer);
-            this._actionDebounceTimer = null;
-        }
-        if (this._seekDebounceTimer) {
-            clearTimeout(this._seekDebounceTimer);
-            this._seekDebounceTimer = null;
-        }
-        this._pendingSeekPosition = null;
         if (this._actionDebounceTimer) {
             clearTimeout(this._actionDebounceTimer);
             this._actionDebounceTimer = null;
@@ -953,7 +944,8 @@ class Player {
     _triggerNodePrecache(track) {
         if (!track || !track.uri) return;
         const identifier = track.identifier || crypto.createHash('md5').update(track.uri || '').digest('hex').slice(0, 20);
-        if (this.node && this.node.type === 'remote' && this.node.status === 'online') {
+        const nodeRouter = require('./cluster/NodeRouter');
+        if (this.node && this.node.type === 'remote' && this.node.status === 'online' && (!nodeRouter.isNodeStreamHealthy || nodeRouter.isNodeStreamHealthy(this.node))) {
             const http = require('http');
             const q = new URLSearchParams({
                 uri: track.uri,
@@ -965,11 +957,13 @@ class Player {
                 port: this.node.port || 2333,
                 path: `/api/node/precache?${q.toString()}`,
                 method: 'POST',
+                agent: CacheManager._httpAgent || undefined,
                 timeout: 5000,
                 headers: {
                     'x-node-secret': process.env.NODE_AUTH_SECRET || ''
                 }
-            });
+            }, (res) => res.resume());
+            req.on('timeout', () => req.destroy());
             req.on('error', () => {});
             req.end();
         } else if (!CacheManager.isCached(identifier)) {
@@ -1049,7 +1043,9 @@ class Player {
             this.manager.players.delete(this.guildId);
         }
 
-        if (global.gc) global.gc();
+        if (typeof CacheManager.maybeRunGc === 'function') {
+            CacheManager.maybeRunGc();
+        }
     }
 }
 

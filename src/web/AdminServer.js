@@ -15,6 +15,7 @@ const cacheManager = require('../CacheManager');
 const youtubeCircuit = require('../helpers/youtubeCircuit');
 const banManager = require('../moderation/banManager');
 const featureManager = require('../helpers/featureManager');
+const campaignManager = require('../campaigns/campaignManager');
 
 class AdminServer {
     constructor(client, kazagumo) {
@@ -23,6 +24,11 @@ class AdminServer {
         this.port = parseInt(process.env.WEB_PORT || '3000', 10);
         this.host = process.env.WEB_HOST || '0.0.0.0';
         this.server = null;
+        this._telemetrySnapshot = null;
+        this._telemetrySnapshotAt = 0;
+        const rootDist = path.join(process.cwd(), 'dist');
+        const frontendDist = path.join(process.cwd(), 'frontend', 'dist');
+        this.distDir = fs.existsSync(rootDist) ? rootDist : (fs.existsSync(frontendDist) ? frontendDist : null);
     }
 
     start() {
@@ -230,6 +236,22 @@ class AdminServer {
         };
     }
 
+    _getTelemetrySnapshot() {
+        const now = Date.now();
+        if (this._telemetrySnapshot && (now - this._telemetrySnapshotAt < 2500)) {
+            return this._telemetrySnapshot;
+        }
+        const snap = {
+            cpuUsage: this._getCpuUsage(),
+            sysMem: this._getSystemMemory(),
+            disk: this._getDiskSpace(),
+            net: this._getNetworkBandwidth()
+        };
+        this._telemetrySnapshot = snap;
+        this._telemetrySnapshotAt = now;
+        return snap;
+    }
+
     _formatDuration(ms) {
         if (!ms || isNaN(ms)) return '00:00';
         const totalSec = Math.floor(ms / 1000);
@@ -254,9 +276,7 @@ class AdminServer {
         const query = parsedUrl.query;
         const ip = this._getClientIp(req);
 
-        const distDir = fs.existsSync(path.join(process.cwd(), 'dist')) 
-            ? path.join(process.cwd(), 'dist')
-            : (fs.existsSync(path.join(process.cwd(), 'frontend', 'dist')) ? path.join(process.cwd(), 'frontend', 'dist') : null);
+        const distDir = this.distDir;
 
         // --- Static HTML & SPA Routes ---
         if (distDir && (pathname === '/' || pathname === '/donate' || pathname === '/topup' || pathname === '/admin' || pathname === '/dashboard' || pathname === '/dashboard.html' || pathname === '/admin.html')) {
@@ -266,8 +286,8 @@ class AdminServer {
         // --- Static Asset Routes (Vite React dist or public fallback) ---
         if (distDir && (pathname.startsWith('/assets/') || pathname === '/goolix-avatar.jpg' || pathname.endsWith('.js') || pathname.endsWith('.css') || pathname.endsWith('.jpg') || pathname.endsWith('.png') || pathname.endsWith('.svg') || pathname.endsWith('.ico'))) {
             const relPath = pathname.replace(/^\//, '');
-            const distFilePath = path.join(distDir, relPath);
-            if (fs.existsSync(distFilePath)) {
+            const distFilePath = path.resolve(distDir, relPath);
+            if (distFilePath.startsWith(distDir) && fs.existsSync(distFilePath)) {
                 const ext = path.extname(distFilePath).toLowerCase();
                 const mimeTypes = {
                     '.html': 'text/html; charset=utf-8',
@@ -655,9 +675,7 @@ class AdminServer {
                 const vpnExitIp = typeof proxyManager.getExitIp === 'function' ? proxyManager.getExitIp() : vpnIp;
                 const vpnServer = typeof proxyManager.getVpnServerName === 'function' ? proxyManager.getVpnServerName() : 'ProtonVPN (SG)';
 
-                const sysMem = this._getSystemMemory();
-                const disk = this._getDiskSpace();
-                const net = this._getNetworkBandwidth();
+                const { cpuUsage, sysMem, disk, net } = this._getTelemetrySnapshot();
                 const cache = cacheManager.getCacheStats();
                 const dynamicVipMax = Math.max(0, maxTotal - streamStats.free);
 
@@ -747,7 +765,6 @@ class AdminServer {
                     .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
                     .slice(0, 50);
 
-                const cpuUsage = this._getCpuUsage();
                 const vpnPublicIp = proxyManager.lastExitIp || null;
                 const vpnSourceIp = proxyManager.getVpnSourceIp();
                 const vpnServerName = typeof proxyManager.getVpnServerName === 'function' ? proxyManager.getVpnServerName() : 'Direct';
@@ -917,8 +934,8 @@ class AdminServer {
                     bannedGuilds: banManager.getAllBannedGuilds(),
                     campaigns,
                     promoDrops: campaigns,
-                    systemCampaigns: require('../campaigns/campaignManager').getAllCampaigns(),
-                    activeCampaign: require('../campaigns/campaignManager').getActiveCampaign(),
+                    systemCampaigns: campaignManager.getAllCampaigns(),
+                    activeCampaign: campaignManager.getActiveCampaign(),
                     transactions,
                     nodes
                 });

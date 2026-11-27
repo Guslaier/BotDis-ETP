@@ -86,7 +86,15 @@ const DEFAULT_FEATURES = {
 };
 
 class FeatureManager {
+    constructor() {
+        this._cachedFeatures = null;
+    }
+
     getFeatures() {
+        if (this._cachedFeatures) {
+            return this._cachedFeatures;
+        }
+
         const stored = dbManager.get('featureFlags', 'config') || {};
         const result = {};
 
@@ -97,6 +105,7 @@ class FeatureManager {
             };
         }
 
+        this._cachedFeatures = result;
         return result;
     }
 
@@ -121,8 +130,8 @@ class FeatureManager {
             }
         }
 
+        this._cachedFeatures = newConfig;
         dbManager.set('featureFlags', 'config', newConfig);
-        dbManager.save('featureFlags');
         return newConfig;
     }
 

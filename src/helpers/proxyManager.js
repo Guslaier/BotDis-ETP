@@ -15,9 +15,20 @@ class ProxyManager {
         this.isRepairingVpn = false;
         this.lastVpnEgressTest = 0;
         this.lastExitIp = null;
+        this._cachedVpnIp = undefined;
+        this._cachedVpnIpAt = 0;
+        this._cachedServerName = null;
+        this._cachedServerNameAt = 0;
         if (process.platform === 'linux' && this.vpnEnabled) {
             setTimeout(() => this.fetchPublicExitIp(4000).catch(() => {}), 1200).unref();
         }
+    }
+
+    _invalidateVpnCache() {
+        this._cachedVpnIp = undefined;
+        this._cachedVpnIpAt = 0;
+        this._cachedServerName = null;
+        this._cachedServerNameAt = 0;
     }
 
     /**
@@ -58,34 +69,40 @@ class ProxyManager {
     getVpnSourceIp() {
         if (!this.vpnEnabled) return null;
 
-        // Check active network interfaces first to guarantee the IP is actually bound to kernel
+        const now = Date.now();
+        if (this._cachedVpnIp !== undefined && (now - this._cachedVpnIpAt < 5000)) {
+            return this._cachedVpnIp;
+        }
+
+        let resolvedIp = null;
         try {
             const ifaces = os.networkInterfaces();
             for (const name of Object.keys(ifaces)) {
                 if (/^(tun|wg)\d+$/i.test(name)) {
                     const ipv4 = ifaces[name].find(x => x.family === 'IPv4' || x.family === 4);
-                    if (ipv4 && ipv4.address) return ipv4.address;
+                    if (ipv4 && ipv4.address) {
+                        resolvedIp = ipv4.address;
+                        break;
+                    }
                 }
             }
-        } catch {}
 
-        if (process.env.VPN_SOURCE_IP) {
-            const staticIp = process.env.VPN_SOURCE_IP.trim();
-            const ifaces = os.networkInterfaces();
-            const exists = Object.values(ifaces).some(list => list.some(x => x.address === staticIp));
-            if (exists) return staticIp;
-        }
+            if (!resolvedIp && process.env.VPN_SOURCE_IP) {
+                const staticIp = process.env.VPN_SOURCE_IP.trim();
+                const exists = Object.values(ifaces).some(list => list.some(x => x.address === staticIp));
+                if (exists) resolvedIp = staticIp;
+            }
 
-        try {
-            if (fs.existsSync('/root/vpn/vpn_ip.txt')) {
+            if (!resolvedIp && fs.existsSync('/root/vpn/vpn_ip.txt')) {
                 const ip = fs.readFileSync('/root/vpn/vpn_ip.txt', 'utf8').trim();
-                const ifaces = os.networkInterfaces();
                 const exists = Object.values(ifaces).some(list => list.some(x => x.address === ip));
-                if (exists) return ip;
+                if (exists) resolvedIp = ip;
             }
         } catch {}
 
-        return null;
+        this._cachedVpnIp = resolvedIp;
+        this._cachedVpnIpAt = now;
+        return resolvedIp;
     }
 
     getVpnEgressIp() {
@@ -122,17 +139,25 @@ class ProxyManager {
      * Resolves the current active ProtonVPN server name.
      */
     getVpnServerName() {
+        const now = Date.now();
+        if (this._cachedServerName && (now - this._cachedServerNameAt < 5000)) {
+            return this._cachedServerName;
+        }
+        let serverName = 'SG-Default';
         try {
             if (fs.existsSync('/root/vpn/current_config.txt')) {
                 const raw = fs.readFileSync('/root/vpn/current_config.txt', 'utf8').trim();
                 const m = raw.match(/^(?:wg-)?(sg-free-\d+)/i);
                 if (m) {
-                    return m[1].toUpperCase();
+                    serverName = m[1].toUpperCase();
+                } else {
+                    serverName = raw.replace('.protonvpn.udp.ovpn', '').replace(/^wg-/, '').replace(/\.conf$/, '');
                 }
-                return raw.replace('.protonvpn.udp.ovpn', '').replace(/^wg-/, '').replace(/\.conf$/, '');
             }
         } catch {}
-        return 'SG-Default';
+        this._cachedServerName = serverName;
+        this._cachedServerNameAt = now;
+        return serverName;
     }
 
     /**
@@ -233,6 +258,7 @@ class ProxyManager {
                 }
                 const out = (stdout || '').trim();
                 console.log(`[ProxyManager:VPN] Switch output:\n${out}`);
+                this._invalidateVpnCache();
                 this.vpnHealthy = true;
                 this.consecutiveVpnFailures = 0;
                 const newServer = this.getVpnServerName();

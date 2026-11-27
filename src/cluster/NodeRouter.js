@@ -6,10 +6,37 @@ class NodeRouter extends EventEmitter {
     constructor() {
         super();
         this.nodes = new Map();
+        this._httpAgent = new http.Agent({ keepAlive: true, maxSockets: 16, keepAliveMsecs: 15000 });
         this._initLocalNode();
         this._initRemoteNodes();
         this._healthTimer = null;
         this._startHealthChecks();
+    }
+
+    isNodeStreamHealthy(node) {
+        if (!node) return false;
+        if (node.type === 'local') return node.status !== 'draining';
+        if (node.status !== 'online') return false;
+        if (node.streamCooldownUntil && Date.now() < node.streamCooldownUntil) return false;
+        return true;
+    }
+
+    reportStreamSuccess(nodeId) {
+        const node = this.nodes.get(nodeId);
+        if (!node) return;
+        node.streamFailures = 0;
+        node.streamCooldownUntil = 0;
+    }
+
+    reportStreamFailure(nodeId, reason = '') {
+        const node = this.nodes.get(nodeId);
+        if (!node || node.type !== 'remote') return;
+        node.streamFailures = (node.streamFailures || 0) + 1;
+        const isTimeout = /timed out|timeout|econnrefused|ehostunreach|enetunreach/i.test(String(reason));
+        if (isTimeout || node.streamFailures >= 2) {
+            node.streamCooldownUntil = Date.now() + 90000;
+            console.warn(`[NodeRouter:Circuit] Remote node "${node.name}" (${nodeId}) entered 90s stream cooldown (${reason || 'stream error'})`);
+        }
     }
 
     _initLocalNode() {
@@ -211,6 +238,7 @@ class NodeRouter extends EventEmitter {
             port: node.port || 2333,
             path: '/api/node/stats',
             method: 'GET',
+            agent: this._httpAgent,
             timeout: 4000,
             headers: {
                 'x-node-secret': process.env.NODE_AUTH_SECRET || ''
@@ -445,7 +473,7 @@ class NodeRouter extends EventEmitter {
     }
 
     selectBestNode(guildId, isSupporter = false) {
-        const availableNodes = Array.from(this.nodes.values()).filter(n => n.status === 'online');
+        const availableNodes = Array.from(this.nodes.values()).filter(n => n.status === 'online' && this.isNodeStreamHealthy(n));
         if (!availableNodes.length) {
             return this.nodes.get('local-0');
         }

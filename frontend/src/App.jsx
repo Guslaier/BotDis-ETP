@@ -1,40 +1,47 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, lazy, Suspense } from 'react';
 import Navbar from './components/Navbar';
-import TopupView from './components/TopupView';
-import AdminDashboard from './components/AdminDashboard';
-import AdminLogin from './components/AdminLogin';
 import Toast from './components/Toast';
+
+const TopupView = lazy(() => import('./components/TopupView'));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const AdminLogin = lazy(() => import('./components/AdminLogin'));
+
+const ROUTE_FALLBACK = (
+  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '45vh', color: 'var(--text-sub)', fontSize: 13 }}>
+    Loading portal...
+  </div>
+);
 
 export default function App() {
   const [lang, setLang] = useState('th');
-  const [token, setToken] = useState(localStorage.getItem('goolix_admin_token') || '');
+  const [token, setToken] = useState(() => localStorage.getItem('goolix_admin_token') || '');
   const [toasts, setToasts] = useState([]);
 
   // Strict Port-Based Isolation: Port 11902 is strictly Admin. Any other port is strictly Public Donate/Topup.
   const isAdmin = window.location.port === '11902' || window.location.search.includes('mode=admin');
 
-  const addToast = (type, title, message) => {
+  const addToast = useCallback((type, title, message) => {
     const id = Date.now() + Math.random().toString();
     setToasts((prev) => [...prev, { id, type, title, message }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
-  };
+  }, []);
 
-  const dismissToast = (id) => {
+  const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
-  const handleLoginSuccess = (newToken) => {
+  const handleLoginSuccess = useCallback((newToken) => {
     setToken(newToken);
     localStorage.setItem('goolix_admin_token', newToken);
-  };
+  }, []);
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     setToken('');
     localStorage.removeItem('goolix_admin_token');
     addToast('info', lang === 'th' ? 'ออกจากระบบแล้ว' : 'Logged out', '');
-  };
+  }, [addToast, lang]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -49,24 +56,26 @@ export default function App() {
       <Toast toasts={toasts} onDismiss={dismissToast} />
 
       <main style={{ flex: 1, paddingBottom: 32 }}>
-        {!isAdmin ? (
-          /* Public Portal: Supporter & VIP Soundstage Pass */
-          <TopupView lang={lang} onToast={addToast} />
-        ) : token ? (
-          /* Admin Dedicated Portal: Master Cluster Console */
-          <AdminDashboard
-            lang={lang}
-            token={token}
-            setToken={setToken}
-            onToast={addToast}
-          />
-        ) : (
-          <AdminLogin
-            lang={lang}
-            onLoginSuccess={handleLoginSuccess}
-            onToast={addToast}
-          />
-        )}
+        <Suspense fallback={ROUTE_FALLBACK}>
+          {!isAdmin ? (
+            /* Public Portal: Supporter & VIP Soundstage Pass */
+            <TopupView lang={lang} onToast={addToast} />
+          ) : token ? (
+            /* Admin Dedicated Portal: Master Cluster Console */
+            <AdminDashboard
+              lang={lang}
+              token={token}
+              setToken={setToken}
+              onToast={addToast}
+            />
+          ) : (
+            <AdminLogin
+              lang={lang}
+              onLoginSuccess={handleLoginSuccess}
+              onToast={addToast}
+            />
+          )}
+        </Suspense>
       </main>
 
       <footer style={{

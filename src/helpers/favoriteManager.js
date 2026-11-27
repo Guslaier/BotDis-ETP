@@ -7,7 +7,14 @@ const filePath = path.join(dataDir, 'favorites.json');
 class FavoriteManager {
     constructor() {
         this.cache = new Map();
+        this._dirty = false;
+        this._saveTimer = null;
+        this._saving = false;
         this._init();
+
+        process.on('exit', () => {
+            this.flushSync();
+        });
     }
 
     _init() {
@@ -28,14 +35,51 @@ class FavoriteManager {
     }
 
     _save() {
+        this._dirty = true;
+        if (this._saveTimer) return;
+        this._saveTimer = setTimeout(() => {
+            this._saveTimer = null;
+            this._flushAsync();
+        }, 250);
+        if (this._saveTimer.unref) this._saveTimer.unref();
+    }
+
+    async _flushAsync() {
+        if (!this._dirty) return;
+        if (this._saving) {
+            this._save();
+            return;
+        }
+        this._saving = true;
+        this._dirty = false;
         try {
-            const obj = {};
-            for (const [userId, tracks] of this.cache.entries()) {
-                obj[userId] = tracks;
-            }
-            fs.writeFileSync(filePath, JSON.stringify(obj, null, 2), 'utf8');
+            const obj = Object.fromEntries(this.cache.entries());
+            const tempPath = `${filePath}.tmp`;
+            await fs.promises.writeFile(tempPath, JSON.stringify(obj, null, 2), 'utf8');
+            await fs.promises.rename(tempPath, filePath);
         } catch (err) {
-            console.error('[FavoriteManager] Save error:', err.message);
+            console.error('[FavoriteManager] Async save error:', err.message);
+            this._dirty = true;
+        } finally {
+            this._saving = false;
+            if (this._dirty && !this._saveTimer) this._save();
+        }
+    }
+
+    flushSync() {
+        if (!this._dirty) return;
+        if (this._saveTimer) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = null;
+        }
+        this._dirty = false;
+        try {
+            const obj = Object.fromEntries(this.cache.entries());
+            const tempPath = `${filePath}.tmp`;
+            fs.writeFileSync(tempPath, JSON.stringify(obj, null, 2), 'utf8');
+            fs.renameSync(tempPath, filePath);
+        } catch (err) {
+            console.error('[FavoriteManager] Sync flush error:', err.message);
         }
     }
 
