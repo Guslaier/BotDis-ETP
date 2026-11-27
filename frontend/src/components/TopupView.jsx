@@ -1236,66 +1236,36 @@ export default function TopupView({ lang, onToast }) {
                         {guildData?.guild ? (
                           potBalance > 0
                             ? (lang === 'th' ? `สะสมแล้ว ${potBalance}/${priceRate} บาท (ขาดอีก ${potNeeded} บาท เพื่อปลดล็อก 30 วัน)` : `Progress: ${potBalance}/${priceRate} THB (needs ${potNeeded} THB more)`)
-                            : (lang === 'th' ? `สะสม 0/${priceRate} บาท (เติมซองขั้นต่ำ 10 บาทเพื่อเริ่มสะสม หรือส่ง ${priceRate} บาทเพื่อปลดล็อกทันที)` : `0/${priceRate} THB (send 10+ THB to start or ${priceRate} THB to unlock)`)
+                            : (lang === 'th' ? `สะสม 0/${priceRate} บาท (เติมซองขั้นต่ำ 10 บาท หรือ ${priceRate} บาทเพื่อปลดล็อกทันที)` : `0/${priceRate} THB (min 10 THB, or ${priceRate} THB to unlock)`)
                         ) : (
-                          lang === 'th' ? 'กรอก Guild ID ด้านบนเพื่อดูหลอดสะสมของเซิร์ฟเวอร์' : 'Enter Guild ID above to view server pot'
+                          lang === 'th' ? 'เลือกหรือค้นหา Guild ID เพื่อดูหลอดสะสมของเซิร์ฟเวอร์' : 'Verify a Guild ID to view server pot'
                         )}
                       </span>
-                      <span style={{ fontWeight: 700, color: 'var(--slime-green)', fontSize: 11 }}>
+                      <span style={{ fontWeight: 700, color: '#34D399', fontSize: 11 }}>
                         {potPercent}%
                       </span>
                     </div>
 
-                    {/* Micro-rules note */}
+                    {/* Compact rules summary */}
                     <div style={{
-                      fontSize: 10,
+                      fontSize: 11,
                       color: 'var(--text-dim)',
                       marginTop: 8,
                       paddingTop: 8,
                       borderTop: '1px dashed rgba(255, 255, 255, 0.08)',
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 10
+                      lineHeight: 1.5
                     }}>
-                      <span>{lang === 'th' ? '• รับซองขั้นต่ำ 10 บาท/ซอง' : '• Min voucher: 10 THB'}</span>
-                      <span>{lang === 'th' ? `• ครบ ${priceRate} บ. ปลดล็อก 30 วันทันที` : `• ${priceRate} THB unlocks 30 days`}</span>
-                      <span>{lang === 'th' ? '• เศษเงินยกยอดสะสมรอบหน้า' : '• Excess carried forward'}</span>
-                      <span>{lang === 'th' ? '• ยอดสะสมมีอายุ 60 วัน' : '• Pot expires in 60 days'}</span>
-                      <span style={{ width: '100%', color: '#94A3B8', marginTop: 2 }}>
-                        {activeCampaign?.topupPolicy
-                          ? (lang === 'th'
-                              ? `• สะสมวันใช้งานได้สูงสุด ${activeCampaign.topupPolicy.maxAccumulatedDays || 37} วัน (${activeCampaign.topupPolicy.expiryPolicy === 'deferred_stack' ? 'เริ่มนับต่อจากวันสิ้นสุดแคมเปญ' : 'ตัดจบตามวันที่กำหนด'})`
-                              : `• Max ${activeCampaign.topupPolicy.maxAccumulatedDays || 37} days total (${activeCampaign.topupPolicy.expiryPolicy === 'deferred_stack' ? 'stacks after campaign' : 'fixed target date'})`)
-                          : (lang === 'th'
-                              ? '• สะสมวันใช้งานได้สูงสุด 90 วัน (เติมรอบใหม่ได้เมื่อวันคงเหลือต่ำกว่า 60 วัน)'
-                              : '• Max 90 days total (top-up unlocks when < 60 days remain)')}
-                      </span>
+                      {activeCampaign?.topupPolicy
+                        ? (lang === 'th'
+                            ? `ขั้นต่ำ 10 บาท/ซอง • ครบ ${priceRate} บาท ปลดล็อก 30 วัน • สะสมได้สูงสุด ${activeCampaign.topupPolicy.maxAccumulatedDays || 37} วัน`
+                            : `Min 10 THB/voucher • ${priceRate} THB unlocks 30 days • Max ${activeCampaign.topupPolicy.maxAccumulatedDays || 37} days`)
+                        : (lang === 'th'
+                            ? `ขั้นต่ำ 10 บาท/ซอง • ครบ ${priceRate} บาท ปลดล็อก 30 วัน (เศษเงินทบยอดรอบหน้า อายุ 60 วัน • สะสมวันสูงสุด 90 วัน)`
+                            : `Min 10 THB/voucher • ${priceRate} THB unlocks 30 days (excess carries 60 days • max 90 days)`)}
                     </div>
                   </div>
                 );
               })()}
-
-              {/* Non-refundable Policy Warning Alert */}
-              <div style={{
-                marginBottom: 14,
-                padding: '9px 12px',
-                borderRadius: 10,
-                background: 'rgba(239, 68, 68, 0.08)',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
-                fontSize: 11,
-                lineHeight: 1.5,
-                color: '#FCA5A5'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 2, color: '#EF4444' }}>
-                  <IconAlertCircle size={14} />
-                  <span>{lang === 'th' ? 'นโยบายการไม่คืนเงิน (Non-refundable):' : 'Non-refundable Policy:'}</span>
-                </div>
-                <div>
-                  {lang === 'th'
-                    ? 'เนื่องจากเงินสมทบทุนจะถูกนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ล่วงหน้าทันที จึงขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี รวมถึงกรณีระบบหยุดให้บริการจากเหตุสุดวิสัย'
-                    : 'Infrastructure donations are allocated immediately and are non-refundable under any circumstances.'}
-                </div>
-              </div>
 
               {/* Advance Lock Alert (When remainingDays > 60) */}
               {isAdvanceLocked && (
@@ -1397,11 +1367,11 @@ export default function TopupView({ lang, onToast }) {
                       gap: 6,
                       padding: '11px 14px',
                       borderRadius: 10,
-                      background: 'rgba(0, 255, 135, 0.1)',
-                      border: '1px solid rgba(0, 255, 135, 0.3)',
-                      color: 'var(--slime-green)',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      color: '#FFFFFF',
                       fontSize: 12.5,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       cursor: isMaxStacked ? 'not-allowed' : 'pointer',
                       whiteSpace: 'nowrap',
                       transition: 'all 0.15s ease'
@@ -1488,48 +1458,8 @@ export default function TopupView({ lang, onToast }) {
                 )}
               </div>
 
-              {/* Discord Support Help Strip */}
-              <div style={{
-                marginBottom: 16,
-                padding: '9px 12px',
-                borderRadius: 10,
-                background: 'rgba(88, 101, 242, 0.08)',
-                border: '1px solid rgba(88, 101, 242, 0.25)',
-                fontSize: 11,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                color: '#CBD5E1'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: '#5865F2', fontWeight: 800 }}>Discord</span>
-                  <span>{lang === 'th' ? 'พบปัญหาทางเทคนิคหรือสถานะไม่อัปเดต?' : 'Technical issues?'}</span>
-                </div>
-                <a
-                  href="https://discord.com/users/640276519603929103"
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    color: '#5865F2',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    fontSize: 11,
-                    background: 'rgba(88, 101, 242, 0.15)',
-                    padding: '3px 8px',
-                    borderRadius: 6,
-                    border: '1px solid rgba(88, 101, 242, 0.3)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4
-                  }}
-                >
-                  <span>{lang === 'th' ? 'ติดต่อทีมงาน (DM)' : 'Contact Support'}</span>
-                  <IconArrowRight size={11} />
-                </a>
-              </div>
-
               {/* Confirm Support Button */}
-              <div style={{ marginTop: 'auto' }}>
+              <div style={{ marginTop: 4 }}>
                 <button
                   type="submit"
                   disabled={isMaxStacked || submittingTopup}
@@ -1563,6 +1493,47 @@ export default function TopupView({ lang, onToast }) {
                     </>
                   )}
                 </button>
+
+                <div style={{ fontSize: 11, color: 'var(--text-dim)', textAlign: 'center', marginTop: 8 }}>
+                  {lang === 'th'
+                    ? 'เงินสมทบทุนจะนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ทันที และขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี'
+                    : 'Contributions are allocated immediately and are non-refundable.'}
+                </div>
+              </div>
+
+              {/* Discord Support Help Strip (Post-CTA Secondary Support) */}
+              <div style={{
+                marginTop: 14,
+                padding: '9px 12px',
+                borderRadius: 10,
+                background: 'rgba(255, 255, 255, 0.025)',
+                border: '1px solid rgba(255, 255, 255, 0.07)',
+                fontSize: 11.5,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                color: 'var(--text-sub)'
+              }}>
+                <span>{lang === 'th' ? 'พบปัญหาทางเทคนิคหรือสถานะไม่อัปเดต?' : 'Having technical issues?'}</span>
+                <a
+                  href="https://discord.com/users/640276519603929103"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    color: '#93C5FD',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                    fontSize: 11.5,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <span>{lang === 'th' ? 'ติดต่อทีมงาน Discord' : 'Discord Support'}</span>
+                  <IconArrowRight size={12} />
+                </a>
               </div>
             </form>
           ) : (
@@ -1615,28 +1586,24 @@ export default function TopupView({ lang, onToast }) {
             </form>
           )}
 
-          {/* Security & Automation Badges */}
+          {/* Security & Automation Footer */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingTop: 14,
-            marginTop: 16,
+            justifyContent: 'space-around',
+            paddingTop: 12,
+            marginTop: 14,
             borderTop: '1px solid rgba(255, 255, 255, 0.06)',
             fontSize: 11,
             color: 'var(--text-dim)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <IconCircleCheck size={14} style={{ color: 'var(--slime-green)' }} />
+              <IconCircleCheck size={14} style={{ color: '#34D399' }} />
               <span>{lang === 'th' ? 'ระบบประมวลผลอัตโนมัติ' : 'Automated Verification'}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <IconBolt size={14} style={{ color: 'var(--slime-green)' }} />
-              <span>{lang === 'th' ? 'รับสิทธิ์ทันทีใน 5 วิ' : 'Instant in 5s'}</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <IconLock size={14} style={{ color: 'var(--slime-green)' }} />
-              <span>SSL 256-Bit</span>
+              <IconBolt size={14} style={{ color: '#34D399' }} />
+              <span>{lang === 'th' ? 'รับสิทธิ์ทันทีหลังยืนยัน' : 'Instant Activation'}</span>
             </div>
           </div>
 
