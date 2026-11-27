@@ -298,6 +298,17 @@ input, select, textarea {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
 input:focus, select:focus, textarea:focus {
   border-color: var(--slime-green);
   background: #0B111D;

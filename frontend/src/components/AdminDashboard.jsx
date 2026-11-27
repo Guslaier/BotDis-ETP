@@ -3976,303 +3976,488 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
       {/* --- SYSTEM CAMPAIGN CREATE / EDIT MODAL --- */}
       {campaignModal && (
         <Modal onClose={() => setCampaignModal(null)}>
-          <div className="glass-panel" style={{ width: 680, maxWidth: '95vw', padding: 24, borderRadius: 16, maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, borderBottom: '1px solid var(--card-border)', paddingBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div
+            className="glass-panel"
+            style={{
+              width: 760,
+              maxWidth: '96vw',
+              maxHeight: '90vh',
+              borderRadius: 18,
+              border: '1px solid rgba(0, 255, 135, 0.22)',
+              boxShadow: '0 28px 80px rgba(0, 0, 0, 0.85)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              padding: 0
+            }}
+          >
+            {/* Sticky Header */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '18px 24px',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(10, 15, 28, 0.92)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(0, 255, 136, 0.15)',
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: 'linear-gradient(135deg, rgba(0, 255, 135, 0.2), rgba(0, 210, 255, 0.15))',
+                  border: '1px solid rgba(0, 255, 135, 0.35)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: 'var(--slime-green)'
                 }}>
-                  <IconSparkles size={18} />
+                  <IconSparkles size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: '#FFF' }}>
+                  <h3 style={{ fontSize: 17, fontWeight: 800, margin: 0, color: '#FFF', letterSpacing: '-0.01em' }}>
                     {campaignModal.mode === 'edit'
-                      ? (lang === 'th' ? 'แก้ไขแคมเปญ' : 'Edit Campaign')
-                      : (lang === 'th' ? 'สร้างแคมเปญใหม่' : 'Create Campaign')}
+                      ? (lang === 'th' ? 'แก้ไขแคมเปญระบบ' : 'Edit System Campaign')
+                      : (lang === 'th' ? 'สร้างแคมเปญใหม่' : 'Create New Campaign')}
                   </h3>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 2 }}>
-                    ID: <span style={{ fontFamily: 'monospace', color: 'var(--slime-green)' }}>{campForm.id}</span>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span>ID: <code style={{ color: 'var(--slime-green)', background: 'rgba(0,255,135,0.08)', padding: '1px 6px', borderRadius: 5 }}>{campForm.id}</code></span>
+                    <span style={{ color: campForm.isActive ? 'var(--slime-green)' : 'var(--text-dim)', fontWeight: 600 }}>
+                      • {campForm.isActive ? (lang === 'th' ? 'เปิดใช้งาน' : 'Active') : (lang === 'th' ? 'ปิดชั่วคราว' : 'Inactive')}
+                    </span>
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setCampaignModal(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-sub)', cursor: 'pointer', padding: 4 }}
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 10,
+                  color: 'var(--text-sub)',
+                  cursor: 'pointer',
+                  width: 34,
+                  height: 34,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
               >
                 <IconX size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveCampaign} style={{ overflowY: 'auto', flex: 1, paddingRight: 4, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* 1. Basic Info */}
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--slime-green)', display: 'block', marginBottom: 8 }}>
-                  1. {lang === 'th' ? 'ข้อมูลแคมเปญทั่วไป' : 'General Info'}
-                </label>
-                <div>
-                  <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                    {lang === 'th' ? 'ชื่อแคมเปญ' : 'Campaign Name'}
+            {/* Scrollable Body */}
+            <form
+              id="campaignStudioForm"
+              onSubmit={handleSaveCampaign}
+              style={{
+                overflowY: 'auto',
+                flex: 1,
+                padding: '20px 24px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16
+              }}
+            >
+              {/* Section 1: Basic Info & Schedule */}
+              <div style={{
+                background: 'rgba(255, 255, 255, 0.025)',
+                border: '1px solid rgba(255, 255, 255, 0.07)',
+                borderRadius: 14,
+                padding: 16
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(0,255,135,0.15)', color: 'var(--slime-green)', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>1</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: '#FFF' }}>{lang === 'th' ? 'ข้อมูลทั่วไป & ระยะเวลา' : 'General Info & Schedule'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCampForm(prev => ({ ...prev, isActive: !prev.isActive }))}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '5px 12px',
+                      borderRadius: 20,
+                      border: `1px solid ${campForm.isActive ? 'rgba(0,255,135,0.45)' : 'rgba(255,255,255,0.12)'}`,
+                      background: campForm.isActive ? 'rgba(0,255,135,0.12)' : 'rgba(255,255,255,0.04)',
+                      color: campForm.isActive ? 'var(--slime-green)' : 'var(--text-sub)',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {campForm.isActive ? <IconToggleRight size={16} /> : <IconToggleLeft size={16} />}
+                    <span>{campForm.isActive ? (lang === 'th' ? 'เปิดใช้งานทันที' : 'Active Now') : (lang === 'th' ? 'ยังไม่เปิดใช้งาน' : 'Draft / Off')}</span>
+                  </button>
+                </div>
+
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                    {lang === 'th' ? 'ชื่อแคมเปญ (Campaign Name)' : 'Campaign Name'}
                   </label>
                   <input
                     type="text"
-                    className="custom-input"
                     value={campForm.name}
                     onChange={(e) => setCampForm({ ...campForm, name: e.target.value })}
-                    placeholder="เช่น GOOLIX Grand Launch Beta"
+                    placeholder="เช่น GOOLIX Grand Launch Beta (7 Days Free)"
                     required
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'วันและเวลาเริ่มต้น' : 'Starts At'}
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                      {lang === 'th' ? 'วันเวลาเริ่มต้น' : 'Starts At'}
                     </label>
                     <input
                       type="datetime-local"
-                      className="custom-input"
                       value={campForm.startsAt}
                       onChange={(e) => setCampForm({ ...campForm, startsAt: e.target.value })}
                       required
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'วันและเวลาสิ้นสุด' : 'Ends At'}
-                    </label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)' }}>
+                        {lang === 'th' ? 'วันเวลาสิ้นสุด' : 'Ends At'}
+                      </label>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        {[3, 7, 14, 30].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => {
+                              const base = campForm.startsAt ? new Date(campForm.startsAt) : new Date();
+                              const end = new Date(base.getTime() + d * 24 * 3600 * 1000);
+                              const pad = (n) => String(n).padStart(2, '0');
+                              const iso = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
+                              setCampForm(prev => ({ ...prev, endsAt: iso, maxAccumulatedDays: d + 30 }));
+                            }}
+                            style={{
+                              fontSize: 10,
+                              padding: '2px 7px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(255,255,255,0.12)',
+                              background: 'rgba(255,255,255,0.05)',
+                              color: 'var(--text-sub)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            +{d}{lang === 'th' ? 'ว.' : 'd'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <input
                       type="datetime-local"
-                      className="custom-input"
                       value={campForm.endsAt}
                       onChange={(e) => setCampForm({ ...campForm, endsAt: e.target.value })}
                       required
                     />
                   </div>
                 </div>
-
-                <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    id="campIsActive"
-                    checked={campForm.isActive}
-                    onChange={(e) => setCampForm({ ...campForm, isActive: e.target.checked })}
-                    style={{ accentColor: 'var(--slime-green)' }}
-                  />
-                  <label htmlFor="campIsActive" style={{ fontSize: 12, color: '#FFF', cursor: 'pointer' }}>
-                    {lang === 'th' ? 'เปิดใช้งานแคมเปญนี้ทันที (Active)' : 'Enable this campaign now (Active)'}
-                  </label>
-                </div>
               </div>
 
-              {/* 2. Perks & Scaling */}
-              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--slime-green)', display: 'block', marginBottom: 8 }}>
-                  2. {lang === 'th' ? 'สิทธิ์การใช้งาน & เพดานห้อง (Perks & Scaling)' : 'Perks & Scaling'}
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div style={{ padding: 12, borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--card-border)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <input
-                        type="checkbox"
-                        id="campGrantSupporter"
-                        checked={campForm.grantSupporterToAll}
-                        onChange={(e) => setCampForm({ ...campForm, grantSupporterToAll: e.target.checked })}
-                        style={{ accentColor: 'var(--slime-green)' }}
-                      />
-                      <label htmlFor="campGrantSupporter" style={{ fontSize: 12, fontWeight: 700, color: '#FFF', cursor: 'pointer' }}>
-                        {lang === 'th' ? 'แจก SUPPORTER ฟรีทุกเซิร์ฟ' : 'Grant Supporter to All'}
-                      </label>
-                    </div>
-                    <div style={{ fontSize: 10.5, color: 'var(--text-dim)', paddingLeft: 22 }}>
-                      {lang === 'th' ? 'ปลดล็อกคิว 100 เพลง, HQ Audio ให้ทุกกิลด์โดยไม่ต้องเติมเงิน' : 'Unlocks 100-queue and HQ for all servers'}
-                    </div>
-                  </div>
+              {/* Section 2: Perks & Scaling */}
+              <div style={{
+                background: 'rgba(255, 255, 255, 0.025)',
+                border: '1px solid rgba(255, 255, 255, 0.07)',
+                borderRadius: 14,
+                padding: 16
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                  <span style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(0,210,255,0.15)', color: 'var(--accent-blue)', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>2</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#FFF' }}>{lang === 'th' ? 'สิทธิ์พิเศษ & เพดานห้อง (Perks & Scaling)' : 'Perks & Room Limits'}</span>
+                </div>
 
-                  <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'จำกัดห้องพร้อมกันทั้งระบบ (Max Rooms)' : 'Max Concurrent Rooms'}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => setCampForm(prev => ({ ...prev, grantSupporterToAll: !prev.grantSupporterToAll }))}
+                    style={{
+                      textAlign: 'left',
+                      padding: 14,
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      border: `1px solid ${campForm.grantSupporterToAll ? 'rgba(0,255,135,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                      background: campForm.grantSupporterToAll ? 'rgba(0,255,135,0.08)' : 'rgba(8,13,22,0.6)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 10
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#FFF', marginBottom: 4 }}>
+                        {lang === 'th' ? 'แจก SUPPORTER ฟรีทุกเซิร์ฟ' : 'Grant Supporter to All'}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-sub)', lineHeight: 1.4 }}>
+                        {lang === 'th' ? 'ปลดล็อกคิว 100 เพลง & 96k Audio ทุกกิลด์ช่วงแคมเปญ' : 'Unlocks 100-queue & 96k Audio for all guilds'}
+                      </div>
+                    </div>
+                    <span style={{ color: campForm.grantSupporterToAll ? 'var(--slime-green)' : 'var(--text-dim)', flexShrink: 0, marginTop: 2 }}>
+                      {campForm.grantSupporterToAll ? <IconToggleRight size={22} /> : <IconToggleLeft size={22} />}
+                    </span>
+                  </button>
+
+                  <div style={{ padding: 14, borderRadius: 12, background: 'rgba(8,13,22,0.6)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                      {lang === 'th' ? 'เพดานห้องพร้อมกันทั้งระบบ (Max Rooms)' : 'Max Concurrent Rooms'}
                     </label>
                     <input
                       type="number"
                       min="1"
-                      className="custom-input"
                       value={campForm.maxConcurrentRooms}
                       onChange={(e) => setCampForm({ ...campForm, maxConcurrentRooms: e.target.value })}
                       required
                     />
-                    <div style={{ fontSize: 10.5, color: 'var(--text-dim)', marginTop: 4 }}>
-                      {lang === 'th' ? 'เพดานห้องสตรีมรวมช่วงทดสอบ เช่น 50 ห้อง' : 'Cluster room cap, e.g. 50'}
-                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* 3. Topup & Expiry Rules */}
-              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--slime-green)', display: 'block', marginBottom: 8 }}>
-                  3. {lang === 'th' ? 'นโยบายการเติมเงิน & วันหมดอายุ (Topup Policy)' : 'Topup Policy'}
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              {/* Section 3: Topup & Expiry Policy */}
+              <div style={{
+                background: 'rgba(255, 255, 255, 0.025)',
+                border: '1px solid rgba(255, 255, 255, 0.07)',
+                borderRadius: 14,
+                padding: 16
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(251,191,36,0.15)', color: '#FBBF24', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>3</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: '#FFF' }}>{lang === 'th' ? 'นโยบายเติมเงิน & การทบวัน' : 'Topup & Expiry Policy'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCampForm(prev => ({ ...prev, allowTopup: !prev.allowTopup }))}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 11px',
+                      borderRadius: 20,
+                      border: `1px solid ${campForm.allowTopup ? 'rgba(0,210,255,0.4)' : 'rgba(239,68,68,0.4)'}`,
+                      background: campForm.allowTopup ? 'rgba(0,210,255,0.1)' : 'rgba(239,68,68,0.1)',
+                      color: campForm.allowTopup ? 'var(--accent-blue)' : '#F87171',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {campForm.allowTopup ? <IconToggleRight size={16} /> : <IconToggleLeft size={16} />}
+                    <span>{campForm.allowTopup ? (lang === 'th' ? 'เปิดรับเติมเงิน' : 'Topup Open') : (lang === 'th' ? 'ปิดรับเติมชั่วคราว' : 'Topup Paused')}</span>
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'รูปแบบการคำนวณวันหมดอายุ (Expiry Policy)' : 'Expiry Policy'}
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                      {lang === 'th' ? 'รูปแบบนับวันหมดอายุ' : 'Expiry Policy'}
                     </label>
                     <select
-                      className="custom-input"
                       value={campForm.expiryPolicy}
                       onChange={(e) => setCampForm({ ...campForm, expiryPolicy: e.target.value })}
                     >
-                      <option value="deferred_stack">Deferred Stack (นับต่อจากวันสิ้นสุดแคมเปญ)</option>
-                      <option value="fixed_target">Fixed Target (ตัดจบตามวันที่กำหนด)</option>
-                      <option value="standard">Standard (ทบปกติ)</option>
+                      <option value="deferred_stack">Deferred Stack (นับต่อหลังจบแคมเปญ)</option>
+                      <option value="fixed_target">Fixed Target (ล็อกวันตัดจบ)</option>
+                      <option value="standard">Standard (ทบจากวันนี้ปกติ)</option>
                     </select>
-                    <div style={{ fontSize: 10.5, color: '#FBBF24', marginTop: 4 }}>
+                    <div style={{ fontSize: 11, color: '#FBBF24', marginTop: 6, lineHeight: 1.4 }}>
                       {campForm.expiryPolicy === 'deferred_stack'
-                        ? (lang === 'th' ? 'เติมช่วงนี้ 30 วัน จะเริ่มนับต่อจากวันที่ 7 ฟรี (ได้ 7+30 = 37 วัน ไม่กินสิทธิ์ฟรี)' : 'Stacks after trial ends')
+                        ? (lang === 'th' ? 'เติม 30 วันช่วงนี้ จะนับต่อหลังจบแคมเปญ (ไม่กินวันฟรี)' : 'Stacks after campaign ends')
                         : (campForm.expiryPolicy === 'fixed_target'
-                          ? (lang === 'th' ? 'วันหมดอายุจะถูกล็อกให้สิ้นสุด ณ วันที่กำหนดของรอบนี้' : 'Snaps to designated end date')
-                          : (lang === 'th' ? 'ทบวันตามเวลาปัจจุบันตามปกติ' : 'Normal stacking'))}
+                          ? (lang === 'th' ? 'วันหมดอายุถูกล็อกตามวันที่กำหนดด้านล่าง' : 'Snaps to fixed date below')
+                          : (lang === 'th' ? 'ทบวันใช้งานต่อจากเวลาปัจจุบันตามปกติ' : 'Normal stacking'))}
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'เพดานสะสมวันสูงสุด (Max Accumulated Days)' : 'Max Days Cap'}
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                      {lang === 'th' ? 'เพดานสะสมวันสูงสุด (วัน)' : 'Max Accumulated Days'}
                     </label>
                     <input
                       type="number"
                       min="1"
-                      className="custom-input"
                       value={campForm.maxAccumulatedDays}
                       onChange={(e) => setCampForm({ ...campForm, maxAccumulatedDays: e.target.value })}
                       required
                     />
-                    <div style={{ fontSize: 10.5, color: 'var(--text-dim)', marginTop: 4 }}>
-                      {lang === 'th' ? 'เช่น 37 วัน (7 วันฟรี + 30 วันเติม)' : 'e.g. 37 days'}
+                    <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 6 }}>
+                      {lang === 'th' ? 'เช่น 37 วัน (ฟรี 7 วัน + เติม 30 วัน)' : 'e.g. 37 days (7d free + 30d paid)'}
                     </div>
                   </div>
                 </div>
 
                 {campForm.expiryPolicy === 'fixed_target' && (
-                  <div style={{ marginTop: 10 }}>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
+                  <div style={{ marginTop: 12 }}>
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
                       {lang === 'th' ? 'วันที่กำหนดตัดจบ (Fixed Target Date)' : 'Fixed Target Date'}
                     </label>
                     <input
                       type="datetime-local"
-                      className="custom-input"
                       value={campForm.fixedTargetDate}
                       onChange={(e) => setCampForm({ ...campForm, fixedTargetDate: e.target.value })}
-                      required={campForm.expiryPolicy === 'fixed_target'}
+                      required
                     />
                   </div>
                 )}
               </div>
 
-              {/* 4. Announcement Banner (Public Web) */}
-              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--slime-green)', display: 'block', marginBottom: 8 }}>
-                  4. {lang === 'th' ? 'ข้อความประชาสัมพันธ์หน้าเว็บ (Public Announcement)' : 'Announcement'}
-                </label>
+              {/* Section 4: Public Web Announcement + Live Preview */}
+              <div style={{
+                background: 'rgba(255, 255, 255, 0.025)',
+                border: '1px solid rgba(255, 255, 255, 0.07)',
+                borderRadius: 14,
+                padding: 16
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(255,43,133,0.16)', color: 'var(--cyber-pink)', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>4</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: '#FFF' }}>{lang === 'th' ? 'แบนเนอร์ประชาสัมพันธ์หน้าเว็บ' : 'Public Web Announcement'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCampForm(prev => ({ ...prev, showCountdown: !prev.showCountdown }))}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 11px',
+                      borderRadius: 20,
+                      border: `1px solid ${campForm.showCountdown ? 'rgba(0,255,135,0.4)' : 'rgba(255,255,255,0.12)'}`,
+                      background: campForm.showCountdown ? 'rgba(0,255,135,0.1)' : 'rgba(255,255,255,0.04)',
+                      color: campForm.showCountdown ? 'var(--slime-green)' : 'var(--text-sub)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <IconClock size={13} />
+                    <span>{campForm.showCountdown ? (lang === 'th' ? 'แสดงนับถอยหลัง' : 'Countdown On') : (lang === 'th' ? 'ซ่อนนับถอยหลัง' : 'Countdown Off')}</span>
+                  </button>
+                </div>
+
+                {/* Live Mini Banner Preview */}
+                <div style={{
+                  padding: '12px 14px',
+                  borderRadius: 12,
+                  background: 'linear-gradient(135deg, rgba(0, 255, 135, 0.1) 0%, rgba(0, 210, 255, 0.06) 100%)',
+                  border: '1px solid rgba(0, 255, 135, 0.25)',
+                  marginBottom: 14
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 20, background: 'var(--slime-green)', color: '#05070B' }}>
+                      {campForm.badgeText || '✦ CAMPAIGN'}
+                    </span>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>{lang === 'th' ? 'ตัวอย่างแบนเนอร์จริง' : 'Live Preview'}</span>
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: '#FFF' }}>
+                    {campForm.bannerTitle || (lang === 'th' ? 'พาดหัวแบนเนอร์...' : 'Banner Title...')}
+                  </div>
+                  {campForm.bannerSubtitle && (
+                    <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 3, lineHeight: 1.4 }}>
+                      {campForm.bannerSubtitle}
+                    </div>
+                  )}
+                </div>
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10, marginBottom: 10 }}>
                   <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'ข้อความ Badge' : 'Badge Text'}
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                      {lang === 'th' ? 'ป้าย Badge' : 'Badge'}
                     </label>
                     <input
                       type="text"
-                      className="custom-input"
                       value={campForm.badgeText}
                       onChange={(e) => setCampForm({ ...campForm, badgeText: e.target.value })}
                       placeholder="✦ BETA LAUNCH"
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                      {lang === 'th' ? 'พาดหัวแบนเนอร์ (Banner Title)' : 'Banner Title'}
+                    <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                      {lang === 'th' ? 'พาดหัวแบนเนอร์' : 'Banner Title'}
                     </label>
                     <input
                       type="text"
-                      className="custom-input"
                       value={campForm.bannerTitle}
                       onChange={(e) => setCampForm({ ...campForm, bannerTitle: e.target.value })}
-                      placeholder="✦ GOOLIX ฉลองเปิดตัว! ปลดล็อก SUPPORTER ให้ลองฟรีทุกเซิร์ฟ"
+                      placeholder="✦ GOOLIX ฉลองเปิดตัว! ปลดล็อก SUPPORTER ฟรีทุกเซิร์ฟ"
                       required
                     />
                   </div>
                 </div>
 
                 <div style={{ marginBottom: 10 }}>
-                  <label style={{ fontSize: 11, color: 'var(--text-sub)', display: 'block', marginBottom: 4 }}>
-                    {lang === 'th' ? 'คำอธิบายแบนเนอร์ (Banner Subtitle)' : 'Banner Subtitle'}
+                  <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)', display: 'block', marginBottom: 6 }}>
+                    {lang === 'th' ? 'คำอธิบายแบนเนอร์' : 'Banner Subtitle'}
                   </label>
                   <textarea
-                    className="custom-input"
-                    rows="2"
+                    rows={2}
                     value={campForm.bannerSubtitle}
                     onChange={(e) => setCampForm({ ...campForm, bannerSubtitle: e.target.value })}
+                    style={{ resize: 'vertical', lineHeight: 1.5 }}
                   />
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <label style={{ fontSize: 11, color: 'var(--text-sub)' }}>
-                    {lang === 'th' ? 'จุดเด่น 3 ข้อ (Info Bullet Points)' : '3 Bullet Points'}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)' }}>
+                    {lang === 'th' ? 'จุดเด่น 3 ข้อ (Bullet Points)' : '3 Highlight Points'}
                   </label>
                   <input
                     type="text"
-                    className="custom-input"
                     value={campForm.infoPoint1}
                     onChange={(e) => setCampForm({ ...campForm, infoPoint1: e.target.value })}
-                    placeholder="ข้อ 1: เช่น จำกัด 50 ห้องพร้อมกันนะ..."
+                    placeholder="ข้อ 1: จำกัดจำนวนห้องพร้อมกัน..."
                   />
                   <input
                     type="text"
-                    className="custom-input"
                     value={campForm.infoPoint2}
                     onChange={(e) => setCampForm({ ...campForm, infoPoint2: e.target.value })}
-                    placeholder="ข้อ 2: เช่น ครบ 7 วันแล้วเป็นไงต่อ?..."
+                    placeholder="ข้อ 2: ครบกำหนดแล้วเป็นอย่างไร..."
                   />
                   <input
                     type="text"
-                    className="custom-input"
                     value={campForm.infoPoint3}
                     onChange={(e) => setCampForm({ ...campForm, infoPoint3: e.target.value })}
-                    placeholder="ข้อ 3: เช่น ช่วยกันดันได้นะ..."
+                    placeholder="ข้อ 3: สิทธิพิเศษเพิ่มเติม..."
                   />
                 </div>
-
-                <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    id="campShowCountdown"
-                    checked={campForm.showCountdown}
-                    onChange={(e) => setCampForm({ ...campForm, showCountdown: e.target.checked })}
-                    style={{ accentColor: 'var(--slime-green)' }}
-                  />
-                  <label htmlFor="campShowCountdown" style={{ fontSize: 12, color: '#FFF', cursor: 'pointer' }}>
-                    {lang === 'th' ? 'แสดงตัวนับเวลาถอยหลัง (Live Countdown)' : 'Show Live Countdown'}
-                  </label>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 12, borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-                <button type="button" onClick={() => setCampaignModal(null)} className="btn btn-sm">
-                  {lang === 'th' ? 'ยกเลิก' : 'Cancel'}
-                </button>
-                <button type="submit" disabled={savingCampaign} className="btn btn-sm btn-primary" style={{ fontWeight: 700 }}>
-                  {savingCampaign ? (lang === 'th' ? 'กำลังบันทึก...' : 'Saving...') : (lang === 'th' ? 'บันทึกข้อมูล' : 'Save Campaign')}
-                </button>
               </div>
             </form>
+
+            {/* Sticky Footer Actions */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              gap: 10,
+              padding: '14px 24px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(10, 15, 28, 0.95)'
+            }}>
+              <button
+                type="button"
+                onClick={() => setCampaignModal(null)}
+                className="btn btn-sm"
+                style={{ padding: '9px 18px' }}
+              >
+                {lang === 'th' ? 'ยกเลิก' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                form="campaignStudioForm"
+                disabled={savingCampaign}
+                className="btn btn-sm btn-primary"
+                style={{ padding: '9px 22px', fontWeight: 700 }}
+              >
+                <IconDeviceFloppy size={15} />
+                <span>{savingCampaign ? (lang === 'th' ? 'กำลังบันทึก...' : 'Saving...') : (lang === 'th' ? 'บันทึกแคมเปญ' : 'Save Campaign')}</span>
+              </button>
+            </div>
           </div>
         </Modal>
       )}
