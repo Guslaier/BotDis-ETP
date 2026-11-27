@@ -405,8 +405,8 @@ export default function TopupView({ lang, onToast }) {
               padding: '6px 14px',
               borderRadius: 999,
               background: 'rgba(0, 255, 136, 0.18)',
-              border: '1px solid var(--slime-green)',
-              color: 'var(--slime-green)',
+              border: '1px solid #34D399',
+              color: '#34D399',
               fontSize: 12,
               fontWeight: 800,
               letterSpacing: '0.04em',
@@ -481,7 +481,7 @@ export default function TopupView({ lang, onToast }) {
                     color: '#E2E8F0'
                   }}
                 >
-                  <div style={{ color: 'var(--slime-green)', fontWeight: 700, marginBottom: 4 }}>
+                  <div style={{ color: '#34D399', fontWeight: 700, marginBottom: 4 }}>
                     • {point.split(':')[0]}
                   </div>
                   <div style={{ color: '#94A3B8', fontSize: 12 }}>
@@ -525,7 +525,7 @@ export default function TopupView({ lang, onToast }) {
                 flex: 1,
                 height: `${h}%`,
                 borderRadius: 2,
-                background: 'linear-gradient(180deg, var(--slime-green) 0%, rgba(0, 229, 255, 0.4) 60%, transparent 100%)'
+                background: 'linear-gradient(180deg, #34D399 0%, rgba(0, 229, 255, 0.4) 60%, transparent 100%)'
               }}
             />
           ))}
@@ -538,15 +538,15 @@ export default function TopupView({ lang, onToast }) {
             gap: 7,
             padding: '5px 16px',
             borderRadius: 999,
-            background: 'rgba(0, 255, 135, 0.12)',
-            border: '1px solid rgba(0, 255, 135, 0.45)',
-            color: '#00FF88',
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.45)',
+            color: '#34D399',
             fontSize: 12,
             fontWeight: 800,
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
             marginBottom: 16,
-            boxShadow: '0 0 16px rgba(0, 255, 135, 0.15)'
+            boxShadow: 'none'
           }}>
             <span>{lang === 'th' ? '✦ GOOLIX สตรีมเสียงระดับ HQ' : '✦ GOOLIX High-Fidelity Audio Core'}</span>
           </div>
@@ -561,12 +561,12 @@ export default function TopupView({ lang, onToast }) {
           }}>
             {lang === 'th' ? (
               <>
-                ปลดล็อกเสียงคมชัดระดับ <span style={{ color: 'var(--slime-green)' }}>HQ</span><br />
+                ปลดล็อกเสียงคมชัดระดับ <span style={{ color: '#34D399' }}>HQ</span><br />
                 ให้ทุกคนในเซิร์ฟเวอร์ของคุณ
               </>
             ) : (
               <>
-                Upgrade to <span style={{ color: 'var(--slime-green)' }}>HQ</span> Sound<br />
+                Upgrade to <span style={{ color: '#34D399' }}>HQ</span> Sound<br />
                 For Your Entire Community
               </>
             )}
@@ -601,27 +601,27 @@ export default function TopupView({ lang, onToast }) {
             border: '1px solid rgba(255, 255, 255, 0.12)'
           }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconHeadphones size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <IconHeadphones size={13} stroke={2} style={{ color: '#34D399' }} />
               <span style={{ fontWeight: 600, color: '#FFFFFF' }}>96 kbps HQ</span>
             </div>
             <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconBolt size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <IconBolt size={13} stroke={2} style={{ color: '#34D399' }} />
               <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Priority Fast Slot</span>
             </div>
             <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconClock size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <IconClock size={13} stroke={2} style={{ color: '#34D399' }} />
               <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Extended Playback</span>
             </div>
             <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconMusic size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <IconMusic size={13} stroke={2} style={{ color: '#34D399' }} />
               <span style={{ fontWeight: 600, color: '#FFFFFF' }}>50-Track Queue</span>
             </div>
             <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconSparkles size={13} stroke={2} style={{ color: '#00FF88' }} />
+              <IconSparkles size={13} stroke={2} style={{ color: '#34D399' }} />
               <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Smart Autoplay</span>
             </div>
           </div>
@@ -633,8 +633,8 @@ export default function TopupView({ lang, onToast }) {
         <div className="glass-panel" style={{
           padding: '16px 22px',
           marginBottom: 24,
-          border: '1px solid rgba(0, 255, 135, 0.35)',
-          background: 'linear-gradient(135deg, rgba(0, 255, 135, 0.08) 0%, rgba(14, 20, 34, 0.98) 100%)',
+          border: '1px solid rgba(16, 185, 129, 0.35)',
+          background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(14, 20, 34, 0.98) 100%)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -646,12 +646,12 @@ export default function TopupView({ lang, onToast }) {
               width: 42,
               height: 42,
               borderRadius: 12,
-              background: 'rgba(0, 255, 135, 0.12)',
-              border: '1px solid rgba(0, 255, 135, 0.3)',
+              background: 'rgba(16, 185, 129, 0.12)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--slime-green)'
+              color: '#34D399'
             }}>
               <IconGift size={20} stroke={1.8} />
             </div>
@@ -666,7 +666,7 @@ export default function TopupView({ lang, onToast }) {
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>
                 {lang === 'th' ? 'สิทธิ์เปิดตัวเซิร์ฟเวอร์ เหลือเพียง' : 'Launch Drop remaining:'}{' '}
-                <strong style={{ color: 'var(--slime-green)' }}>{guildData.campaign.remaining}</strong> / {guildData.campaign.maxClaims} {lang === 'th' ? 'สิทธิ์' : 'claims'}
+                <strong style={{ color: '#34D399' }}>{guildData.campaign.remaining}</strong> / {guildData.campaign.maxClaims} {lang === 'th' ? 'สิทธิ์' : 'claims'}
                 {guildData.campaign.expiresAt && (
                   <span style={{ marginLeft: 8 }}>
                     • {lang === 'th' ? 'หมดเขต:' : 'Ends:'} <strong style={{ color: 'var(--amber-warn)' }}>{new Date(guildData.campaign.expiresAt).toLocaleDateString('th-TH')}</strong>
@@ -800,9 +800,9 @@ export default function TopupView({ lang, onToast }) {
                       width: 48,
                       height: 48,
                       borderRadius: 12,
-                      background: 'rgba(0, 255, 135, 0.12)',
-                      border: '1px solid rgba(0, 255, 135, 0.35)',
-                      color: 'var(--slime-green)',
+                      background: 'rgba(16, 185, 129, 0.12)',
+                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      color: '#34D399',
                       fontWeight: 800,
                       fontSize: 17,
                       display: 'flex',
@@ -825,7 +825,7 @@ export default function TopupView({ lang, onToast }) {
                       }}>
                         {guildData.guild.name}
                       </span>
-                      <IconCircleCheck size={16} style={{ color: 'var(--slime-green)', flexShrink: 0 }} />
+                      <IconCircleCheck size={16} style={{ color: '#34D399', flexShrink: 0 }} />
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-dim)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span>ID: {guildData.guild.id}</span>
@@ -845,8 +845,8 @@ export default function TopupView({ lang, onToast }) {
                   justifyContent: 'space-between',
                   padding: '12px 16px',
                   borderRadius: 10,
-                  background: guildData.guild.isSupporter ? 'rgba(0, 255, 135, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid ' + (guildData.guild.isSupporter ? 'rgba(0, 255, 135, 0.28)' : 'var(--border-subtle)')
+                  background: guildData.guild.isSupporter ? 'rgba(16, 185, 129, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid ' + (guildData.guild.isSupporter ? 'rgba(16, 185, 129, 0.28)' : 'var(--border-subtle)')
                 }}>
                   <span style={{ fontSize: 13, color: 'var(--text-sub)', whiteSpace: 'nowrap' }}>
                     {lang === 'th' ? 'สถานะ:' : 'Status:'}
@@ -855,7 +855,7 @@ export default function TopupView({ lang, onToast }) {
                     fontWeight: 800,
                     fontSize: 13,
                     letterSpacing: '0.04em',
-                    color: guildData.guild.isSupporter ? 'var(--slime-green)' : 'var(--text-dim)',
+                    color: guildData.guild.isSupporter ? '#34D399' : 'var(--text-dim)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
@@ -1180,12 +1180,12 @@ export default function TopupView({ lang, onToast }) {
                     padding: '13px 15px',
                     borderRadius: 12,
                     background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid ' + (potBalance > 0 ? 'rgba(0, 255, 135, 0.3)' : 'rgba(255, 255, 255, 0.08)'),
+                    border: '1px solid ' + (potBalance > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 255, 255, 0.08)'),
                     position: 'relative'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <IconFlame size={15} style={{ color: 'var(--slime-green)' }} />
+                        <IconFlame size={15} style={{ color: '#34D399' }} />
                         <span style={{ fontSize: 12.5, fontWeight: 700, color: '#FFFFFF' }}>
                           {lang === 'th' ? 'หลอดสะสมยอดสนับสนุน' : 'Supporter Accumulation Pot'}
                         </span>
@@ -1193,11 +1193,11 @@ export default function TopupView({ lang, onToast }) {
                       <div style={{
                         fontSize: 11.5,
                         fontWeight: 800,
-                        color: potBalance > 0 ? 'var(--slime-green)' : 'var(--text-dim)',
-                        background: potBalance > 0 ? 'rgba(0, 255, 135, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                        color: potBalance > 0 ? '#34D399' : 'var(--text-dim)',
+                        background: potBalance > 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.05)',
                         padding: '2px 8px',
                         borderRadius: 6,
-                        border: '1px solid ' + (potBalance > 0 ? 'rgba(0, 255, 135, 0.3)' : 'rgba(255, 255, 255, 0.08)')
+                        border: '1px solid ' + (potBalance > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 255, 255, 0.08)')
                       }}>
                         {potBalance} / {priceRate} {lang === 'th' ? 'บาท' : 'THB'}
                       </div>
@@ -1215,10 +1215,10 @@ export default function TopupView({ lang, onToast }) {
                       <div style={{
                         height: '100%',
                         width: `${potPercent}%`,
-                        background: 'linear-gradient(90deg, #00FF87, #60EFFF)',
+                        background: '#10B981',
                         borderRadius: 999,
                         transition: 'width 0.4s ease',
-                        boxShadow: potBalance > 0 ? '0 0 10px rgba(0, 255, 135, 0.5)' : 'none'
+                        boxShadow: 'none'
                       }} />
                     </div>
 
@@ -1310,7 +1310,7 @@ export default function TopupView({ lang, onToast }) {
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: 'var(--slime-green)',
+                      color: '#34D399',
                       fontSize: 11,
                       cursor: 'pointer',
                       display: 'flex',
@@ -1449,7 +1449,7 @@ export default function TopupView({ lang, onToast }) {
                     </div>
 
                     {referrerName && (
-                      <div style={{ fontSize: 11, color: 'var(--slime-green)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                      <div style={{ fontSize: 11, color: '#34D399', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                         <IconCircleCheck size={13} />
                         <span>{lang === 'th' ? `ผู้แนะนำ: เซิร์ฟเวอร์ ${referrerName}` : `Referrer: ${referrerName}`}</span>
                       </div>
@@ -1630,16 +1630,16 @@ export default function TopupView({ lang, onToast }) {
           gap: 12
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13.5, color: '#FFFFFF' }}>
-            <IconFileText size={16} style={{ color: 'var(--slime-green)' }} />
+            <IconFileText size={16} style={{ color: '#34D399' }} />
             <span>{lang === 'th' ? 'ข้อกำหนดและเงื่อนไขการสนับสนุน (Disclaimer & Terms of Use)' : 'Terms of Service & Disclaimer'}</span>
           </div>
           <button
             type="button"
             onClick={() => setShowTosModal(true)}
             style={{
-              background: 'rgba(0, 255, 135, 0.08)',
-              border: '1px solid rgba(0, 255, 135, 0.28)',
-              color: 'var(--slime-green)',
+              background: 'rgba(16, 185, 129, 0.08)',
+              border: '1px solid rgba(16, 185, 129, 0.28)',
+              color: '#34D399',
               borderRadius: 8,
               padding: '5px 12px',
               fontSize: 11.5,
@@ -1690,7 +1690,7 @@ export default function TopupView({ lang, onToast }) {
                 key={item.id}
                 style={{
                   background: isOpen ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.015)',
-                  border: '1px solid ' + (isOpen ? 'rgba(0, 255, 135, 0.25)' : 'rgba(255, 255, 255, 0.06)'),
+                  border: '1px solid ' + (isOpen ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255, 255, 255, 0.06)'),
                   borderRadius: 10,
                   overflow: 'hidden',
                   transition: 'all 0.2s ease'
@@ -1714,7 +1714,7 @@ export default function TopupView({ lang, onToast }) {
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: isOpen ? 'var(--slime-green)' : '#E2E8F0' }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: isOpen ? '#34D399' : '#E2E8F0' }}>
                       {item.title}
                     </div>
                     {!isOpen && (
@@ -1723,7 +1723,7 @@ export default function TopupView({ lang, onToast }) {
                       </div>
                     )}
                   </div>
-                  <div style={{ color: isOpen ? 'var(--slime-green)' : 'var(--text-dim)', display: 'flex', alignItems: 'center' }}>
+                  <div style={{ color: isOpen ? '#34D399' : 'var(--text-dim)', display: 'flex', alignItems: 'center' }}>
                     {isOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
                   </div>
                 </button>
@@ -1783,34 +1783,34 @@ export default function TopupView({ lang, onToast }) {
 
             <div style={{ padding: '20px 22px', fontSize: 12.5, color: 'var(--text-sub)', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0, 255, 135, 0.15)', color: 'var(--slime-green)', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>1</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>1</div>
                 <div>{lang === 'th' ? 'เปิดแอปพลิเคชัน TrueMoney ในโทรศัพท์ของคุณ' : 'Open the TrueMoney app on your phone'}</div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0, 255, 135, 0.15)', color: 'var(--slime-green)', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</div>
                 <div>{lang === 'th' ? 'เลือกเมนู "ส่งของขวัญ" หรือ "ซองของขวัญ"' : 'Select "Send Gift" or "Gift Voucher" menu'}</div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0, 255, 135, 0.15)', color: 'var(--slime-green)', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</div>
                 <div>
                   {lang === 'th' ? 'กรอกยอดเงิน ' : 'Enter amount '}
-                  <strong style={{ color: 'var(--slime-green)' }}>{lang === 'th' ? 'ขั้นต่ำ 10 บาทขึ้นไป' : 'min 10 THB'}</strong>
+                  <strong style={{ color: '#34D399' }}>{lang === 'th' ? 'ขั้นต่ำ 10 บาทขึ้นไป' : 'min 10 THB'}</strong>
                   <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
                     {lang === 'th' ? `(เช่น 10, 20 หรือ ${priceRate} บาท — ระบบจะสะสมในหลอด เมื่อครบ ${priceRate} บาท ปลดล็อก 30 วันทันที เศษเงินที่เกินจะยกยอดสะสมต่อไป)` : `(e.g. 10, 20 or ${priceRate} THB — accumulates into pot; unlocks 30 days every ${priceRate} THB reached)`}
                   </div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0, 255, 135, 0.15)', color: 'var(--slime-green)', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>4</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>4</div>
                 <div>
                   {lang === 'th' ? 'เลือกประเภท ' : 'Choose '}
                   <strong style={{ color: '#FFFFFF' }}>"{lang === 'th' ? 'แบ่งจำนวนเงินเท่ากัน' : 'Equal amount'}"</strong>
                   {lang === 'th' ? ' และระบุจำนวนคนรับ ' : ' and set recipients to '}
-                  <strong style={{ color: 'var(--slime-green)' }}>1 {lang === 'th' ? 'คน' : 'person'}</strong>
+                  <strong style={{ color: '#34D399' }}>1 {lang === 'th' ? 'คน' : 'person'}</strong>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0, 255, 135, 0.15)', color: 'var(--slime-green)', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>5</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>5</div>
                 <div>{lang === 'th' ? 'กดสร้างซอง แล้วกด "คัดลอกลิงก์" นำมาวางในช่องลิงก์ซองของขวัญ' : 'Generate voucher, copy the link, and paste into the voucher input'}</div>
               </div>
 
@@ -1847,7 +1847,7 @@ export default function TopupView({ lang, onToast }) {
             maxHeight: '86vh',
             display: 'flex',
             flexDirection: 'column',
-            boxShadow: '0 24px 48px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 255, 135, 0.08)',
+            boxShadow: '0 24px 48px rgba(0, 0, 0, 0.85), 0 0 24px rgba(16, 185, 129, 0.08)',
             overflow: 'hidden'
           }}>
             {/* Modal Header */}
