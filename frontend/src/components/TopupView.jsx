@@ -562,12 +562,12 @@ export default function TopupView({ lang, onToast }) {
             {lang === 'th' ? (
               <>
                 เปิดเพลงลื่นไหล ไม่มีสะดุดกลางคัน<br />
-                ให้ทุกคนในเซิร์ฟเวอร์ของคุณ
+                และขยายคอมมูของเราให้เติบโต
               </>
             ) : (
               <>
                 Seamless music, no interruptions<br />
-                For everyone in your server
+                And help our community grow
               </>
             )}
           </h1>
