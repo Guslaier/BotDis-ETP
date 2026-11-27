@@ -548,7 +548,7 @@ export default function TopupView({ lang, onToast }) {
             marginBottom: 16,
             boxShadow: 'none'
           }}>
-            <span>{lang === 'th' ? '✦ GOOLIX สตรีมเสียงระดับ HQ' : '✦ GOOLIX High-Fidelity Audio Core'}</span>
+            <span>{lang === 'th' ? '✦ GOOLIX SUPPORTER PERKS' : '✦ GOOLIX SUPPORTER PERKS'}</span>
           </div>
 
           <h1 style={{
@@ -561,13 +561,13 @@ export default function TopupView({ lang, onToast }) {
           }}>
             {lang === 'th' ? (
               <>
-                ปลดล็อกเสียงคมชัดระดับ <span style={{ color: '#34D399' }}>HQ</span><br />
+                เปิดเพลงลื่นไหล ไม่มีสะดุดกลางคัน<br />
                 ให้ทุกคนในเซิร์ฟเวอร์ของคุณ
               </>
             ) : (
               <>
-                Upgrade to <span style={{ color: '#34D399' }}>HQ</span> Sound<br />
-                For Your Entire Community
+                Seamless music, no interruptions<br />
+                For everyone in your server
               </>
             )}
           </h1>
@@ -582,8 +582,8 @@ export default function TopupView({ lang, onToast }) {
             letterSpacing: '-0.01em'
           }}>
             {lang === 'th'
-              ? 'สมาชิกทุกคนในห้องเสียงฟังเสียงคุณภาพสูงทันที ฟังเพลงคุณภาพสูงต่อเนื่องยาวนาน เพียงร่วมสนับสนุนค่าบริการเซิร์ฟเวอร์'
-              : 'Instant high-quality audio for everyone in your voice channel with continuous high-fidelity listening, simply by supporting server infrastructure.'}
+              ? 'เพลิดเพลินกับเสียงคุณภาพสูงและช่องสตรีมพิเศษที่ไม่ต้องรอคิว ฟังต่อเนื่องยาวนานไม่มีเงียบด้วยระบบรันเพลงอัตโนมัติ เพียงร่วมสนับสนุนค่าบริการเซิร์ฟเวอร์'
+              : 'Enjoy high-quality audio and a priority stream slot with no waiting, plus automatic playback that keeps the music going. Simply support the server running costs.'}
           </p>
 
           {/* Understated Feature Strip */}
