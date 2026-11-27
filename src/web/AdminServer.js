@@ -768,9 +768,65 @@ class AdminServer {
                 const campaigns = dbManager.get('campaigns') || {};
 
                 const allTx = dbManager.get('transactions') || {};
-                const transactions = Object.values(allTx)
+                const nowMs = Date.now();
+                const startOfToday = new Date(nowMs);
+                startOfToday.setHours(0, 0, 0, 0);
+                const startOfTodayMs = startOfToday.getTime();
+                const startOfMonth = new Date(nowMs);
+                startOfMonth.setDate(1);
+                startOfMonth.setHours(0, 0, 0, 0);
+                const startOfMonthMs = startOfMonth.getTime();
+
+                const inferTxAction = (tx) => {
+                    if (tx.action) return tx.action;
+                    const code = String(tx.voucherCode || tx.code || '');
+                    if (tx.isSandbox) return 'SANDBOX_TOPUP';
+                    if (code.startsWith('SLIP_')) return 'SLIP_TOPUP';
+                    if (tx.isRedeem) return 'REDEEM_CODE';
+                    if (tx.isSystemAction || code.startsWith('SEASON_RESET') || code === 'REFERRAL_SEASON_RESET') return 'SYSTEM_RESET';
+                    if (code === 'ADMIN_RESET') return 'ADMIN_RESET';
+                    if (code === 'ADMIN_SET_DATE') return 'ADMIN_SET_DATE';
+                    if (code === 'ADMIN_ADD_DAYS') return 'ADMIN_ADD_DAYS';
+                    if (code === 'ADMIN_DEDUCT_DAYS') return 'ADMIN_DEDUCT_DAYS';
+                    if (Number(tx.amountBaht ?? tx.amount ?? 0) > 0 || code) return 'TRUEMONEY_TOPUP';
+                    return 'OTHER';
+                };
+
+                let totalRevenue = 0;
+                let todayRevenue = 0;
+                let monthRevenue = 0;
+                let paidTxCount = 0;
+
+                const normalizedAllTx = Object.values(allTx).map((tx) => {
+                    const amount = Number(tx.amountBaht ?? tx.amount ?? 0) || 0;
+                    const daysAdded = Number(tx.addedDays ?? tx.daysAdded ?? 0) || 0;
+                    const action = inferTxAction(tx);
+                    const ts = Number(tx.timestamp || 0);
+                    if (amount > 0 && !tx.isSandbox) {
+                        totalRevenue += amount;
+                        paidTxCount += 1;
+                        if (ts >= startOfTodayMs) todayRevenue += amount;
+                        if (ts >= startOfMonthMs) monthRevenue += amount;
+                    }
+                    return {
+                        ...tx,
+                        amount,
+                        daysAdded,
+                        action
+                    };
+                });
+
+                const transactions = normalizedAllTx
                     .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-                    .slice(0, 50);
+                    .slice(0, 200);
+
+                const transactionSummary = {
+                    totalRevenue,
+                    todayRevenue,
+                    monthRevenue,
+                    paidTxCount,
+                    totalCount: normalizedAllTx.length
+                };
 
                 const vpnPublicIp = proxyManager.lastExitIp || null;
                 const vpnSourceIp = proxyManager.getVpnSourceIp();
@@ -945,6 +1001,7 @@ class AdminServer {
                     systemCampaigns: campaignManager.getAllCampaigns(),
                     activeCampaign: campaignManager.getActiveCampaign(),
                     transactions,
+                    transactionSummary,
                     nodes
                 });
             }

@@ -11,6 +11,8 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
   // Search & Filter
   const [guildSearch, setGuildSearch] = useState('');
   const [nodeSearchTerm, setNodeSearchTerm] = useState('');
+  const [txSearch, setTxSearch] = useState('');
+  const [txActionFilter, setTxActionFilter] = useState('ALL');
 
   // Modals
   const [banModal, setBanModal] = useState(null); // { guildId, guildName }
@@ -2545,53 +2547,287 @@ export default function AdminDashboard({ lang, token, setToken, onToast }) {
       })()}
 
       {/* --- TAB 5: TRANSACTIONS & AUDIT LOG --- */}
-      {activeSubTab === 'tx' && (
-        <div className="glass-panel fade-in" style={{ padding: 20 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <IconActivity size={16} style={{ color: 'var(--slime-green)' }} />
-            <span>{lang === 'th' ? 'ประวัติธุรกรรมและการเงินล่าสุด (Audit Log)' : 'Transactions & Topup Audit Log'}</span>
-          </h3>
+      {activeSubTab === 'tx' && (() => {
+        const allTxList = data?.transactions || [];
+        const txSummary = data?.transactionSummary || {
+          totalRevenue: allTxList.reduce((acc, t) => acc + (!t.isSandbox ? Number(t.amount ?? t.amountBaht ?? 0) : 0), 0),
+          todayRevenue: 0,
+          monthRevenue: 0,
+          paidTxCount: allTxList.filter(t => !t.isSandbox && Number(t.amount ?? t.amountBaht ?? 0) > 0).length,
+          totalCount: allTxList.length
+        };
 
-          <div style={{ overflowX: 'auto', maxHeight: 500, overflowY: 'auto' }}>
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>{lang === 'th' ? 'วันเวลา' : 'Time'}</th>
-                  <th>{lang === 'th' ? 'เซิร์ฟเวอร์' : 'Guild'}</th>
-                  <th>{lang === 'th' ? 'ยอดเงิน' : 'Amount'}</th>
-                  <th>{lang === 'th' ? 'รหัสซอง / โค้ด' : 'Voucher / Code'}</th>
-                  <th>{lang === 'th' ? 'ผู้ทำรายการ' : 'User'}</th>
-                  <th>{lang === 'th' ? 'สถานะ' : 'Status'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.transactions || []).map(tx => (
-                  <tr key={tx.id || tx.timestamp}>
-                    <td style={{ fontSize: 11.5, color: 'var(--text-sub)' }}>
-                      {new Date(tx.timestamp).toLocaleString('th-TH')}
-                    </td>
-                    <td style={{ fontWeight: 600, color: '#FFF' }}>
-                      {tx.guildName || tx.guildId}
-                    </td>
-                    <td style={{ fontWeight: 700, color: 'var(--slime-green)' }}>
-                      {tx.amount ? `${tx.amount} ฿` : '-'}
-                    </td>
-                    <td style={{ fontFamily: 'monospace', fontSize: 11.5 }}>
-                      {tx.voucherCode || tx.code || '-'}
-                    </td>
-                    <td style={{ fontSize: 11.5 }}>
-                      {tx.userId || 'system'}
-                    </td>
-                    <td>
-                      <span style={{ fontSize: 11, color: 'var(--slime-green)', fontWeight: 600 }}>SUCCESS</span>
-                    </td>
+        const getActionMeta = (tx) => {
+          const code = String(tx.voucherCode || tx.code || '');
+          const act = tx.action || (
+            tx.isSandbox ? 'SANDBOX_TOPUP'
+              : code.startsWith('SLIP_') ? 'SLIP_TOPUP'
+              : tx.isRedeem ? 'REDEEM_CODE'
+              : tx.isSystemAction || code.startsWith('SEASON_RESET') || code === 'REFERRAL_SEASON_RESET' ? 'SYSTEM_RESET'
+              : code === 'ADMIN_RESET' ? 'ADMIN_RESET'
+              : code === 'ADMIN_SET_DATE' ? 'ADMIN_SET_DATE'
+              : code === 'ADMIN_ADD_DAYS' ? 'ADMIN_ADD_DAYS'
+              : code === 'ADMIN_DEDUCT_DAYS' ? 'ADMIN_DEDUCT_DAYS'
+              : (Number(tx.amount ?? tx.amountBaht ?? 0) > 0 || code) ? 'TRUEMONEY_TOPUP'
+              : 'OTHER'
+          );
+
+          switch (act) {
+            case 'TRUEMONEY_TOPUP':
+              return { key: act, label: lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney', color: '#00FF87', bg: 'rgba(0, 255, 135, 0.12)', border: 'rgba(0, 255, 135, 0.28)' };
+            case 'SLIP_TOPUP':
+              return { key: act, label: lang === 'th' ? 'สลิป PromptPay' : 'PromptPay Slip', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.28)' };
+            case 'REDEEM_CODE':
+              return { key: act, label: lang === 'th' ? 'โค้ดแคมเปญ' : 'Redeem Code', color: '#A78BFA', bg: 'rgba(167, 139, 250, 0.12)', border: 'rgba(167, 139, 250, 0.28)' };
+            case 'ADMIN_ADD_DAYS':
+              return { key: act, label: lang === 'th' ? 'แอดมินเพิ่มวัน' : 'Admin +Days', color: '#34D399', bg: 'rgba(52, 211, 153, 0.12)', border: 'rgba(52, 211, 153, 0.28)' };
+            case 'ADMIN_DEDUCT_DAYS':
+              return { key: act, label: lang === 'th' ? 'แอดมินหักวัน' : 'Admin -Days', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.12)', border: 'rgba(251, 191, 36, 0.28)' };
+            case 'ADMIN_SET_DATE':
+              return { key: act, label: lang === 'th' ? 'แอดมินตั้งวัน' : 'Admin Set Date', color: '#60A5FA', bg: 'rgba(96, 165, 250, 0.12)', border: 'rgba(96, 165, 250, 0.28)' };
+            case 'ADMIN_RESET':
+              return { key: act, label: lang === 'th' ? 'แอดมินรีเซ็ต' : 'Admin Reset', color: '#F87171', bg: 'rgba(248, 113, 113, 0.12)', border: 'rgba(248, 113, 113, 0.28)' };
+            case 'SANDBOX_TOPUP':
+              return { key: act, label: 'Sandbox', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.12)', border: 'rgba(251, 191, 36, 0.28)' };
+            case 'SYSTEM_RESET':
+              return { key: act, label: lang === 'th' ? 'รีเซ็ตซีซั่น' : 'System Reset', color: '#94A3B8', bg: 'rgba(148, 163, 184, 0.12)', border: 'rgba(148, 163, 184, 0.25)' };
+            default:
+              return { key: act, label: act, color: 'var(--text-sub)', bg: 'rgba(255, 255, 255, 0.06)', border: 'rgba(255, 255, 255, 0.14)' };
+          }
+        };
+
+        const searchTerm = txSearch.trim().toLowerCase();
+        const filteredTx = allTxList.filter((tx) => {
+          const meta = getActionMeta(tx);
+          const amt = Number(tx.amount ?? tx.amountBaht ?? 0) || 0;
+
+          if (txActionFilter === 'MONEY_IN' && !(amt > 0 && !tx.isSandbox)) return false;
+          if (txActionFilter === 'ADMIN' && !meta.key.startsWith('ADMIN_')) return false;
+          if (
+            txActionFilter !== 'ALL' &&
+            txActionFilter !== 'MONEY_IN' &&
+            txActionFilter !== 'ADMIN' &&
+            meta.key !== txActionFilter
+          ) {
+            return false;
+          }
+
+          if (searchTerm) {
+            const haystack = [
+              tx.guildName,
+              tx.guildId,
+              tx.voucherCode,
+              tx.code,
+              tx.userId,
+              tx.reason,
+              tx.referralCode,
+              meta.label
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+            if (!haystack.includes(searchTerm)) return false;
+          }
+          return true;
+        });
+
+        const filteredRevenue = filteredTx.reduce(
+          (sum, t) => sum + (!t.isSandbox ? Number(t.amount ?? t.amountBaht ?? 0) || 0 : 0),
+          0
+        );
+
+        return (
+          <div className="glass-panel fade-in" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <IconActivity size={16} style={{ color: 'var(--slime-green)' }} />
+                <span>{lang === 'th' ? 'ประวัติธุรกรรมและการเงินล่าสุด (Audit Log)' : 'Transactions & Topup Audit Log'}</span>
+              </h3>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
+                {lang === 'th'
+                  ? `แสดง ${filteredTx.length} จาก ${allTxList.length} รายการล่าสุด (ทั้งหมด ${txSummary.totalCount} รายการ)`
+                  : `Showing ${filteredTx.length} of ${allTxList.length} recent (${txSummary.totalCount} total)`}
+              </div>
+            </div>
+
+            {/* Revenue Summary Strip */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: 10,
+              marginBottom: 16
+            }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0, 255, 135, 0.06)', border: '1px solid rgba(0, 255, 135, 0.2)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอดเงินเข้าวันนี้' : "Today's Revenue"}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--slime-green)', marginTop: 2 }}>
+                  {txSummary.todayRevenue.toLocaleString()} ฿
+                </div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอดเงินเข้าเดือนนี้' : 'This Month'}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#FFF', marginTop: 2 }}>
+                  {txSummary.monthRevenue.toLocaleString()} ฿
+                </div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอดเงินเข้ารวมทั้งหมด' : 'All-Time Revenue'}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#FFF', marginTop: 2 }}>
+                  {txSummary.totalRevenue.toLocaleString()} ฿
+                </div>
+              </div>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{lang === 'th' ? 'ยอดตามตัวกรอง' : 'Filtered Total'}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#38BDF8', marginTop: 2 }}>
+                  {filteredRevenue.toLocaleString()} ฿ <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-dim)' }}>({txSummary.paidTxCount} {lang === 'th' ? 'บิลจริง' : 'paid'})</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter & Search Bar */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 200 }}>
+                <IconSearch size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)', pointerEvents: 'none' }} />
+                <input
+                  type="text"
+                  value={txSearch}
+                  onChange={(e) => setTxSearch(e.target.value)}
+                  placeholder={lang === 'th' ? 'ค้นหาเซิร์ฟเวอร์, รหัสซอง/สลิป, ผู้ใช้, เหตุผล...' : 'Search guild, code, user, reason...'}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px 8px 32px',
+                    borderRadius: 9,
+                    background: '#0B0F17',
+                    border: '1px solid var(--border-subtle)',
+                    color: '#FFF',
+                    fontSize: 12.5
+                  }}
+                />
+              </div>
+
+              <select
+                value={txActionFilter}
+                onChange={(e) => setTxActionFilter(e.target.value)}
+                style={{
+                  width: 'auto',
+                  minWidth: 180,
+                  padding: '8px 12px',
+                  borderRadius: 9,
+                  background: '#0B0F17',
+                  border: '1px solid var(--border-subtle)',
+                  color: '#FFF',
+                  fontSize: 12.5,
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="ALL">{lang === 'th' ? 'ทุก Action' : 'All Actions'}</option>
+                <option value="MONEY_IN">{lang === 'th' ? 'เฉพาะรายการเงินเข้า (> 0 ฿)' : 'Money In Only (> 0 THB)'}</option>
+                <option value="TRUEMONEY_TOPUP">{lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney Voucher'}</option>
+                <option value="SLIP_TOPUP">{lang === 'th' ? 'สลิป PromptPay' : 'PromptPay Slip'}</option>
+                <option value="REDEEM_CODE">{lang === 'th' ? 'โค้ดแคมเปญ' : 'Redeem Code'}</option>
+                <option value="ADMIN">{lang === 'th' ? 'การจัดการโดยแอดมิน' : 'Admin Actions'}</option>
+                <option value="SANDBOX_TOPUP">{lang === 'th' ? 'ทดสอบ Sandbox' : 'Sandbox'}</option>
+                <option value="SYSTEM_RESET">{lang === 'th' ? 'รีเซ็ตระบบ' : 'System Reset'}</option>
+              </select>
+
+              {(txSearch || txActionFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setTxSearch('');
+                    setTxActionFilter('ALL');
+                  }}
+                >
+                  {lang === 'th' ? 'ล้างตัวกรอง' : 'Reset'}
+                </button>
+              )}
+            </div>
+
+            <div style={{ overflowX: 'auto', maxHeight: 540, overflowY: 'auto' }}>
+              <table className="custom-table">
+                <thead>
+                  <tr>
+                    <th>{lang === 'th' ? 'วันเวลา' : 'Time'}</th>
+                    <th>Action</th>
+                    <th>{lang === 'th' ? 'เซิร์ฟเวอร์' : 'Guild'}</th>
+                    <th>{lang === 'th' ? 'ยอดที่เข้า' : 'Amount'}</th>
+                    <th>{lang === 'th' ? 'วันใช้งาน' : 'Days'}</th>
+                    <th>{lang === 'th' ? 'รหัส / รายละเอียด' : 'Ref / Details'}</th>
+                    <th>{lang === 'th' ? 'ผู้ทำรายการ' : 'User'}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {filteredTx.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '28px 12px', color: 'var(--text-dim)', fontSize: 13 }}>
+                        {lang === 'th' ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'No matching transactions'}
+                      </td>
+                    </tr>
+                  ) : filteredTx.map(tx => {
+                    const meta = getActionMeta(tx);
+                    const amt = Number(tx.amount ?? tx.amountBaht ?? 0) || 0;
+                    const days = Number(tx.daysAdded ?? tx.addedDays ?? 0) || 0;
+
+                    return (
+                      <tr key={tx.id || tx.timestamp}>
+                        <td style={{ fontSize: 11.5, color: 'var(--text-sub)', whiteSpace: 'nowrap' }}>
+                          {new Date(tx.timestamp).toLocaleString('th-TH')}
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: meta.color,
+                            background: meta.bg,
+                            border: `1px solid ${meta.border}`
+                          }}>
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600, color: '#FFF', fontSize: 12.5 }}>{tx.guildName || tx.guildId}</div>
+                          {tx.guildName && tx.guildId && tx.guildName !== tx.guildId && (
+                            <div style={{ fontSize: 10.5, color: 'var(--text-dim)', fontFamily: 'monospace' }}>{tx.guildId}</div>
+                          )}
+                        </td>
+                        <td style={{ fontWeight: 700, whiteSpace: 'nowrap', color: amt > 0 ? (tx.isSandbox ? 'var(--amber-warn)' : 'var(--slime-green)') : 'var(--text-dim)' }}>
+                          {amt > 0 ? `+${amt.toLocaleString()} ฿` : '—'}
+                          {tx.isSandbox && amt > 0 && (
+                            <span style={{ display: 'block', fontSize: 10, fontWeight: 500, color: 'var(--amber-warn)' }}>Sandbox</span>
+                          )}
+                        </td>
+                        <td style={{
+                          fontWeight: 600,
+                          fontSize: 12,
+                          whiteSpace: 'nowrap',
+                          color: days > 0 ? 'var(--slime-green)' : days < 0 ? '#F87171' : 'var(--text-dim)'
+                        }}>
+                          {days > 0 ? `+${days} ${lang === 'th' ? 'วัน' : 'd'}` : days < 0 ? `${days} ${lang === 'th' ? 'วัน' : 'd'}` : '—'}
+                        </td>
+                        <td style={{ fontSize: 11.5 }}>
+                          <div style={{ fontFamily: 'monospace', color: 'var(--text-main)' }}>{tx.voucherCode || tx.code || '—'}</div>
+                          {tx.reason && (
+                            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{tx.reason}</div>
+                          )}
+                          {tx.referralCode && (
+                            <div style={{ fontSize: 10.5, color: '#A78BFA', marginTop: 2 }}>Ref: {tx.referralCode}</div>
+                          )}
+                        </td>
+                        <td style={{ fontSize: 11.5, fontFamily: 'monospace', color: 'var(--text-sub)' }}>
+                          {tx.userId || 'system'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* --- TAB 6: SETTINGS & CONFIG --- */}
       {activeSubTab === 'settings' && (
