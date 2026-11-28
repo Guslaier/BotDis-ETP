@@ -581,3 +581,11 @@ input::placeholder, textarea::placeholder {
   }
 }
 
+/* Desktop optical scale for Public Donate Portal (~82% zoom feel) */
+@media (min-width: 1024px) {
+  .portal-public {
+    zoom: 0.82;
+    min-height: calc(100vh / 0.82) !important;
+  }
+}
+

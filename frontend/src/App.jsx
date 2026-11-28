@@ -44,7 +44,10 @@ export default function App() {
   }, [addToast, lang]);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div
+      className={!isAdmin ? 'portal-public' : 'portal-admin'}
+      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+    >
       <Navbar
         mode={isAdmin ? 'admin' : 'public'}
         lang={lang}
