@@ -14,6 +14,7 @@ const CacheManager = require('./CacheManager');
 const settingsManager = require('./helpers/settingsManager');
 const subscriptionManager = require('./billing/subscriptionManager');
 const featureManager = require('./helpers/featureManager');
+const AutoplayEngine = require('./helpers/autoplayEngine');
 
 class PlayerQueue extends Array {
     static get [Symbol.species]() {
@@ -33,11 +34,17 @@ class PlayerQueue extends Array {
         } else {
             this.push(track);
         }
+        if (this.player && this.player._invalidateAutoplayPreload) {
+            this.player._invalidateAutoplayPreload();
+        }
         this._triggerPreCache();
     }
 
     unshift(...items) {
         const result = super.unshift(...items);
+        if (this.player && this.player._invalidateAutoplayPreload) {
+            this.player._invalidateAutoplayPreload();
+        }
         this._triggerPreCache();
         return result;
     }
@@ -88,9 +95,11 @@ class Player {
         this.autoplay = typeof options.autoplay === 'boolean' ? options.autoplay : settingsManager.getGuildAutoplay(this.guildId);
         const tier = subscriptionManager.getTierConfig(this.guildId);
         this.audioFilter = tier.audioFilter || 'off';
-        this.playedHistory = new Set();
-        this.recentArtists = [];
+        this.autoplayEngine = new AutoplayEngine(this);
+        this.playedHistory = this.autoplayEngine.playedIds;
+        this.recentArtists = this.autoplayEngine.recentArtists;
         this._preloadedAutoplayTrack = null;
+        this._preloadedAutoplaySeedTrackId = null;
         this._autoplayPreloadTimer = null;
         this.paused = false;
         this.playing = false;
@@ -130,16 +139,21 @@ class Player {
         return Boolean(featureManager.checkAccess('autoplay', this.guildId)?.allowed);
     }
 
+    _invalidateAutoplayPreload() {
+        this._preloadedAutoplayTrack = null;
+        this._preloadedAutoplaySeedTrackId = null;
+        if (this._autoplayPreloadTimer) {
+            clearTimeout(this._autoplayPreloadTimer);
+            this._autoplayPreloadTimer = null;
+        }
+    }
+
     setAutoplay(enabled) {
         const next = Boolean(enabled) && this._isAutoplayAllowed();
         this.autoplay = next;
         settingsManager.setGuildAutoplay(this.guildId, next);
         if (!next) {
-            this._preloadedAutoplayTrack = null;
-            if (this._autoplayPreloadTimer) {
-                clearTimeout(this._autoplayPreloadTimer);
-                this._autoplayPreloadTimer = null;
-            }
+            this._invalidateAutoplayPreload();
         } else if (this.playing && this.queue.current && this.queue.length === 0 && !this._preloadedAutoplayTrack) {
             this._scheduleAutoplayPreload(this.queue.current);
         }
@@ -257,10 +271,12 @@ class Player {
             this._isSkipping = false;
 
             const finishedTrack = this.queue.current;
+            const playedMs = this.position;
             this.playing = false;
             this._position = 0;
 
             if (finishedTrack) {
+                this.autoplayEngine.recordTrackOutcome(finishedTrack, playedMs, isSkip);
                 this.queue.previous = finishedTrack;
                 this.previousTracks.push(finishedTrack);
                 if (this.previousTracks.length > 25) this.previousTracks.shift();
@@ -382,18 +398,9 @@ class Player {
             this.playbackStartTime = Date.now();
             this.manager.emit('playerPrepare', this, track);
             if (track) {
-                if (track.identifier) this.playedHistory.add(track.identifier);
-                if (track.uri) this.playedHistory.add(track.uri);
-                if (this.playedHistory.size > 50) {
-                    const first = this.playedHistory.values().next().value;
-                    this.playedHistory.delete(first);
-                }
-                const artistName = this._extractArtistName(track);
-                if (artistName) {
-                    this.recentArtists.push(artistName);
-                    if (this.recentArtists.length > 5) {
-                        this.recentArtists.shift();
-                    }
+                this.autoplayEngine.recordTrackPlay(track);
+                if (!track.isAutoplay) {
+                    this._invalidateAutoplayPreload();
                 }
             }
 
@@ -491,6 +498,9 @@ class Player {
     skip() {
         if (this._destroyed || !this.connection) return false;
 
+        const skippedTrack = this.queue.current;
+        const playedMs = this.position;
+
         // Stop current playing stream immediately to silence audio
         this._intentionalStop = true;
         this._playToken++;
@@ -502,11 +512,18 @@ class Player {
         try { this.audioPlayer.stop(true); } catch {}
         this.playing = false;
 
-        // Archive current track into previousTracks stack
-        if (this.queue.current) {
-            this.previousTracks.push(this.queue.current);
+        // Archive current track into previousTracks stack and record skip feedback
+        if (skippedTrack) {
+            const outcome = this.autoplayEngine.recordTrackOutcome(skippedTrack, playedMs, true);
+            const skippedArtist = this._extractArtistName(skippedTrack);
+            const preloadedArtist = this._preloadedAutoplayTrack ? this._extractArtistName(this._preloadedAutoplayTrack) : '';
+            const seededFromSkipped = this._preloadedAutoplaySeedTrackId && skippedTrack.identifier === this._preloadedAutoplaySeedTrackId;
+            if (outcome.isEarlySkip || seededFromSkipped || (skippedArtist && preloadedArtist && skippedArtist === preloadedArtist)) {
+                this._invalidateAutoplayPreload();
+            }
+            this.previousTracks.push(skippedTrack);
             if (this.previousTracks.length > 30) this.previousTracks.shift();
-            this.queue.previous = this.queue.current;
+            this.queue.previous = skippedTrack;
         }
 
         // Shift next track in memory immediately
@@ -590,11 +607,8 @@ class Player {
             clearTimeout(this._preCacheTimer);
             this._preCacheTimer = null;
         }
-        if (this._autoplayPreloadTimer) {
-            clearTimeout(this._autoplayPreloadTimer);
-            this._autoplayPreloadTimer = null;
-        }
-        this._preloadedAutoplayTrack = null;
+        this._invalidateAutoplayPreload();
+        this.autoplayEngine.reset();
         this._isSkipping = false;
         this._playToken++;
         this.playing = false;
@@ -725,6 +739,7 @@ class Player {
                 if (this._destroyed || this._isStopping || !this.connection) return;
                 if (track && this.autoplay && this.queue.length === 0) {
                     this._preloadedAutoplayTrack = track;
+                    this._preloadedAutoplaySeedTrackId = currentTrack?.identifier || null;
                     console.log(`[Player:Autoplay] Pre-cached candidate ready: "${track.title}" (${track.uri})`);
                     const streamMode = (process.env.STREAM_MODE || 'auto').toLowerCase().trim();
                     if (streamMode !== 'pipe') {
@@ -738,127 +753,11 @@ class Player {
     }
 
     _extractArtistName(track) {
-        if (!track) return '';
-        const title = (track.title || '').replace(/\[.*?\]|\(.*?\)|【.*?】|「.*?」|MV|Official.*$/gi, '').trim();
-        const parts = title.split(/[-–—|]/).map(p => p.trim()).filter(Boolean);
-        if (parts.length > 1) {
-            if (parts[0].length <= 35 && !/^(เพลง|official|audio|mv|live|lyric)/i.test(parts[0])) {
-                return parts[0].toLowerCase();
-            }
-            if (parts[1].length <= 35) {
-                return parts[1].toLowerCase();
-            }
-        }
-        if (track.author) {
-            const clean = track.author.replace(/[-_]topic|official|channel|vevo|records?|music/gi, '').trim();
-            if (clean.length >= 2) return clean.toLowerCase();
-        }
-        return '';
+        return this.autoplayEngine.extractArtistName(track);
     }
 
     async _findNextAutoplayTrack(lastTrack) {
-        try {
-            const ytMatch = (lastTrack.uri || '').match(/(?:v=|\/embed\/|\/17\/|\/v\/|https:\/\/youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
-            const videoId = lastTrack.identifier && lastTrack.identifier.length === 11 
-                ? lastTrack.identifier 
-                : (ytMatch ? ytMatch[1] : null);
-
-            let candidates = [];
-
-            // Tier 1: YouTube Official Radio Mix (list=RD<videoId>)
-            if (videoId) {
-                const radioUrl = `https://www.youtube.com/watch?v=${videoId}&list=RD${videoId}`;
-                console.log(`[Player:Autoplay] Fetching YouTube Radio Mix for: "${lastTrack.title}" (${videoId})`);
-                const res = await this.manager.search(radioUrl, {
-                    requester: lastTrack.requester || this.manager.client?.user,
-                    forcePlaylist: true,
-                    limit: 15
-                });
-                if (res && res.tracks && res.tracks.length > 0) {
-                    candidates = res.tracks;
-                }
-            }
-
-            // Tier 2: Keyword search fallback if Radio Mix failed or non-YouTube
-            if (candidates.length === 0) {
-                const cleanTitle = (lastTrack.title || '')
-                    .replace(/\[.*?\]|\(.*?\)|【.*?】|MV|Official|Music Video|Audio|Lyrics/gi, '')
-                    .replace(/[|/\\#~!?@$%^&*_+<>{}=]/g, ' ')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-                const cleanAuthor = (lastTrack.author || '')
-                    .replace(/- topic|official|channel|vevo/gi, '')
-                    .trim();
-
-                const query = cleanAuthor ? `${cleanAuthor} song` : `${cleanTitle} music`;
-                console.log(`[Player:Autoplay] Fallback keyword search: "${query}"`);
-                const res = await this.manager.search(query, {
-                    requester: lastTrack.requester || this.manager.client?.user
-                });
-                if (res && res.tracks) {
-                    candidates = res.tracks;
-                }
-            }
-
-            // Filter out: live streams, current track, recently played tracks, tracks already in queue
-            const isFresh = (t) => {
-                if (!t) return false;
-                if (t.isStream) return false;
-                if (t.identifier === lastTrack.identifier || t.uri === lastTrack.uri) return false;
-                if (t.identifier && this.playedHistory.has(t.identifier)) return false;
-                if (t.uri && this.playedHistory.has(t.uri)) return false;
-                if (this.queue.some(q => (q.identifier && q.identifier === t.identifier) || q.uri === t.uri)) return false;
-                return true;
-            };
-
-            const freshAnyDuration = candidates.filter(isFresh);
-            if (freshAnyDuration.length === 0) return null;
-
-            // Prefer standard song lengths (<= 10 min) so 1-hour DJ mixes/compilations don't hijack Autoplay
-            const normalLength = freshAnyDuration.filter(t => !t.duration || t.duration <= 600);
-            const freshCandidates = normalLength.length > 0 ? normalLength : freshAnyDuration;
-
-            // Prioritize different artist to preserve musical tone while preventing same artist repetition
-            const lastArtist = this._extractArtistName(lastTrack);
-            const isDiverseArtist = (t) => {
-                const tArtist = this._extractArtistName(t);
-                const titleLower = (t.title || '').toLowerCase();
-                const authorLower = (t.author || '').toLowerCase();
-
-                // 1. Must not match current/last track artist
-                if (lastArtist && (titleLower.includes(lastArtist) || authorLower.includes(lastArtist))) {
-                    return false;
-                }
-                if (tArtist && lastArtist && (tArtist.includes(lastArtist) || lastArtist.includes(tArtist))) {
-                    return false;
-                }
-
-                // 2. Must not be in recent 3 artists
-                for (const recent of this.recentArtists.slice(-3)) {
-                    if (recent && (titleLower.includes(recent) || authorLower.includes(recent))) {
-                        return false;
-                    }
-                }
-                return true;
-            };
-
-            const diverseCandidates = freshCandidates.filter(isDiverseArtist);
-
-            // Pick randomly from top 3 diverse candidates for natural radio flow
-            if (diverseCandidates.length > 0) {
-                const pool = diverseCandidates.slice(0, 3);
-                const selected = pool[Math.floor(Math.random() * pool.length)];
-                console.log(`[Player:Autoplay] Selected diverse artist track: "${selected.title}" (Genre matched, artist diversified)`);
-                return selected;
-            }
-
-            // Fallback: Pick top fresh candidate if diversity pool is empty
-            console.log(`[Player:Autoplay] Falling back to fresh candidate: "${freshCandidates[0].title}"`);
-            return freshCandidates[0];
-        } catch (err) {
-            console.warn('[Player] Autoplay search failed:', err.message);
-        }
-        return null;
+        return await this.autoplayEngine.findNextTrack(lastTrack);
     }
 
     seekBy(deltaMs) {
@@ -1031,11 +930,8 @@ class Player {
             clearTimeout(this._preCacheTimer);
             this._preCacheTimer = null;
         }
-        if (this._autoplayPreloadTimer) {
-            clearTimeout(this._autoplayPreloadTimer);
-            this._autoplayPreloadTimer = null;
-        }
-        this._preloadedAutoplayTrack = null;
+        this._invalidateAutoplayPreload();
+        this.autoplayEngine.clear();
         this._isSkipping = false;
 
         this.queue.clear();
