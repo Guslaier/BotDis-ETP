@@ -342,6 +342,7 @@ class CacheManager {
             '--no-playlist',
             '--no-warnings',
             '--no-progress',
+            '--js-runtimes', 'node',
             '--retries', '2',
             '--fragment-retries', '3',
             '--retry-sleep', '1',
@@ -529,6 +530,10 @@ class CacheManager {
 
         const isYouTube = !track.uri?.includes('soundcloud.com') && !track.uri?.startsWith('scsearch');
 
+        if (isYouTube && youtubeCircuit._isRotatingVpn) {
+            await youtubeCircuit.waitIfRotating(4500);
+        }
+
         // 2. FAST PATH: If YouTube circuit is OPEN, do not waste time attempting YouTube!
         // Immediately pipe from SoundCloud (latency ~2-3s).
         if (isYouTube && youtubeCircuit.isOpen()) {
@@ -569,7 +574,7 @@ class CacheManager {
         } catch (err) {
             if (youtubeCircuit.constructor.isBotBlock(err.message)) {
                 console.warn(`[CacheManager] Anti-bot block detected: ${err.message}. Fast-switching to SoundCloud...`);
-                youtubeCircuit.trip(err.message);
+                youtubeCircuit.recordFailure(err.message);
                 track.realSource = 'SoundCloud (Bypass Fallback)';
                 const cleanQuery = this._getSoundCloudSearchQuery(track);
                 track.fallbackUri = `https://soundcloud.com/search?q=${encodeURIComponent(cleanQuery)}`;
@@ -713,7 +718,7 @@ class CacheManager {
                 }
 
                 if (isBotBan) {
-                    youtubeCircuit.trip(reason);
+                    youtubeCircuit.recordFailure(reason);
                 }
 
                 if (streamTimeout) {
@@ -762,6 +767,9 @@ class CacheManager {
                 const activeProxy = proxyManager.getYouTubeProxy();
                 if (activeProxy && !isFallback) {
                     proxyManager.reportSuccess(activeProxy, Date.now() - startTime);
+                }
+                if (!isFallback && !track.uri?.includes('soundcloud.com')) {
+                    youtubeCircuit.recordSuccess();
                 }
                 track.realSource = isFallback ? 'SoundCloud (Bypass Fallback)' : (track.uri && track.uri.includes('soundcloud.com') ? 'SoundCloud (Direct)' : 'YouTube (Direct)');
                 if (isFallback && !track.fallbackUri) {
@@ -1049,6 +1057,9 @@ class CacheManager {
                     proxyManager.reportSuccess(activeProxy, Date.now() - startTime);
                 }
                 track.realSource = track.uri && track.uri.includes('soundcloud.com') ? 'SoundCloud (Direct)' : 'YouTube (Direct)';
+                if (!track.uri?.includes('soundcloud.com')) {
+                    youtubeCircuit.recordSuccess();
+                }
                 track.fallbackUri = null;
                 this.saveTrackMeta(identifier, {
                     identifier,
@@ -1067,7 +1078,7 @@ class CacheManager {
                     proxyManager.reportFailure(activeProxy, err.message);
                 }
                 if (!wasAborted && youtubeCircuit.constructor.isBotBlock(err.message)) {
-                    youtubeCircuit.trip(err.message);
+                    youtubeCircuit.recordFailure(err.message);
                 }
                 // Try SoundCloud fallback download
                 const fallback = this._getSoundCloudFallback(track);

@@ -48,7 +48,7 @@ const COLLAB_SPLIT_RE = /\s*,\s*|\s+(?:feat\.?|ft\.?|x|&|and)\s+|\s*(?:feat\.?|f
 const COLLAB_DETECT_RE = /\s+(?:feat\.?|ft\.?|x)\s+|\s*(?:feat\.?|ft\.?)\.?/i;
 
 const VIBE_PATTERNS = {
-    remix_mod: /\b(?:sped\s*up|slowed|reverb|nightcore|8d\s*audio|bass\s*boosted|mashup|dj\s*remix|nonstop|megamix|daycore)\b/i,
+    remix_mod: /\b(?:sped\s*up|slowed|reverb|nightcore|8d\s*audio|bass\s*boosted|mashup|dj\s*remix|remix|bootleg|nonstop|megamix|daycore)\b/i,
     live: /\b(?:live\s*(?:at|in|from|session|version|performance)?|concert|festival|fancam|in\s*my\s*room|the\s*first\s*take|mtv\s*unplugged|tiny\s*desk)\b/i,
     cover_karaoke: /\b(?:cover|karaoke|instrumental|backing\s*track|piano\s*version|guitar\s*cover|fingerstyle|drum\s*cover|tutorial)\b|\u0e04\u0e32\u0e23\u0e32\u0e42\u0e2d\u0e40\u0e01\u0e30|\u0e04\u0e31\u0e1f\u0e40\u0e27\u0e2d\u0e23\u0e4c/i,
     compilation: /\b(?:full\s*album|compilation|1\s*hour|2\s*hours|hours?\s*mix|mixtape|medley|playlist)\b|\u0e23\u0e27\u0e21\u0e40\u0e1e\u0e25\u0e07|\u0e1f\u0e31\u0e07\u0e22\u0e32\u0e27|\u0e15\u0e48\u0e2d\u0e40\u0e19\u0e37\u0e48\u0e2d\u0e07/i,

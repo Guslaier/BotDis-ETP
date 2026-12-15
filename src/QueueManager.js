@@ -222,7 +222,7 @@ class QueueManager extends EventEmitter {
 
                     const outputErr = (stderr || '') + (err?.message || '');
                     if (youtubeCircuit.constructor.isBotBlock(outputErr)) {
-                        youtubeCircuit.trip(outputErr);
+                        youtubeCircuit.recordFailure(outputErr);
                     }
 
                     if (err || !stdout) {

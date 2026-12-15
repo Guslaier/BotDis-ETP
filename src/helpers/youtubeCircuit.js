@@ -14,6 +14,8 @@ class YouTubeCircuit {
         this._lastRotateTime = 0;
         this._consecutiveRotationFailures = 0;
         this._rotationBackoffUntil = 0;
+        this._consecutive403 = 0;
+        this._last403At = 0;
         this._autoRotateVpn = process.env.AUTO_ROTATE_VPN !== 'false';
         this.binPath = path.resolve(__dirname, process.platform === 'win32' ? '../../bin/yt-dlp.exe' : '../../bin/yt-dlp');
     }
@@ -43,12 +45,62 @@ class YouTubeCircuit {
         this.lastReason = null;
         this._consecutiveRotationFailures = 0;
         this._rotationBackoffUntil = 0;
+        this._consecutive403 = 0;
+        this._last403At = 0;
+    }
+
+    recordSuccess() {
+        this._consecutive403 = 0;
+        this._last403At = 0;
+    }
+
+    recordFailure(reason = '') {
+        const str = (reason || '').toString();
+        if (YouTubeCircuit.isHardBotBlock(str)) {
+            this.trip(str);
+            return true;
+        }
+        if (YouTubeCircuit.isForbidden403(str)) {
+            const now = Date.now();
+            if (now - this._last403At <= 90000) {
+                this._consecutive403++;
+            } else {
+                this._consecutive403 = 1;
+            }
+            this._last403At = now;
+            if (this._consecutive403 >= 2) {
+                this._consecutive403 = 0;
+                this.trip(str);
+                return true;
+            }
+            console.warn('[YouTubeCircuit] Single HTTP 403 observed (1/2 threshold); keeping circuit closed.');
+            return false;
+        }
+        return false;
+    }
+
+    async waitIfRotating(maxWaitMs = 4500) {
+        if (!this._isRotatingVpn) return;
+        const deadline = Date.now() + maxWaitMs;
+        while (this._isRotatingVpn && Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 250));
+        }
+    }
+
+    static isHardBotBlock(text) {
+        if (!text) return false;
+        const str = typeof text === 'string' ? text : text.toString();
+        return /Sign in to confirm|not a bot|unusual traffic|HTTP Error 429|captcha/i.test(str);
+    }
+
+    static isForbidden403(text) {
+        if (!text) return false;
+        const str = typeof text === 'string' ? text : text.toString();
+        return /HTTP Error 403|Forbidden/i.test(str);
     }
 
     static isBotBlock(text) {
-        if (!text) return false;
-        const str = typeof text === 'string' ? text : text.toString();
-        return /Sign in to confirm|not a bot|unusual traffic|HTTP Error 429|HTTP Error 403|Forbidden|captcha/i.test(str);
+        return YouTubeCircuit.isHardBotBlock(text) || YouTubeCircuit.isForbidden403(text);
     }
 
     _scheduleVpnRotation(reason) {

@@ -121,6 +121,7 @@ class Player {
         this._playToken = 0;
         this._advancing = false;
         this._starting = false; // in-flight guard
+        this._consecutivePlayErrors = 0;
         this._isSkipping = false;
         this._destroyed = false;
         this._isStopping = false;
@@ -223,6 +224,7 @@ class Player {
             if (newState.status === AudioPlayerStatus.Playing) {
                 this.playing = true;
                 this.paused = false;
+                this._consecutivePlayErrors = 0;
                 this.playbackStartTime = Date.now();
                 this._intentionalStop = false;
                 console.log(`[Player] Audio playback started for: "${this.queue.current?.title}"`);
@@ -392,6 +394,7 @@ class Player {
         if (this._destroyed || this._isStopping || !this.connection) return;
         const token = ++this._playToken;
         this._starting = true;
+        let shouldAdvanceAfterError = false;
         try {
             this.queue.current = track;
             this._position = 0;
@@ -472,9 +475,28 @@ class Player {
             console.error(`Failed to play track ${track.title}:`, error.message);
             this.manager.emit('playerException', this, track, error);
             this.playing = false;
-            try { this.audioPlayer.stop(); } catch {}
+            this._intentionalStop = true;
+            try { this.audioPlayer.stop(true); } catch {}
+            if (!this._isStopping && this.connection) {
+                shouldAdvanceAfterError = true;
+            }
         } finally {
             this._starting = false;
+            if (shouldAdvanceAfterError && !this._destroyed && !this._isStopping && this.connection && token === this._playToken) {
+                this._consecutivePlayErrors++;
+                if (this._consecutivePlayErrors <= 3) {
+                    console.warn(`[Player] Recovering from stream error (${this._consecutivePlayErrors}/3), advancing to next track...`);
+                    setTimeout(() => {
+                        if (!this._destroyed && !this._isStopping && this.connection && !this._advancing && !this._starting) {
+                            this._advanceQueue().catch(() => {});
+                        }
+                    }, 500).unref();
+                } else {
+                    console.error('[Player] 3 consecutive playback failures. Stopping queue to prevent loop.');
+                    this.queue.current = null;
+                    this.manager.emit('playerEmpty', this);
+                }
+            }
         }
     }
 
