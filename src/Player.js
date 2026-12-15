@@ -475,8 +475,12 @@ class Player {
             console.error(`Failed to play track ${track.title}:`, error.message);
             this.manager.emit('playerException', this, track, error);
             this.playing = false;
-            this._intentionalStop = true;
-            try { this.audioPlayer.stop(true); } catch {}
+            if (this.audioPlayer.state.status !== AudioPlayerStatus.Idle) {
+                this._intentionalStop = true;
+                try { this.audioPlayer.stop(true); } catch {}
+            } else {
+                this._intentionalStop = false;
+            }
             if (!this._isStopping && this.connection) {
                 shouldAdvanceAfterError = true;
             }
@@ -488,6 +492,8 @@ class Player {
                     console.warn(`[Player] Recovering from stream error (${this._consecutivePlayErrors}/3), advancing to next track...`);
                     setTimeout(() => {
                         if (!this._destroyed && !this._isStopping && this.connection && !this._advancing && !this._starting) {
+                            this._intentionalStop = false;
+                            this._isSkipping = true;
                             this._advanceQueue().catch(() => {});
                         }
                     }, 500).unref();

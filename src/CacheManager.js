@@ -988,7 +988,11 @@ class CacheManager {
                 const outTemplate = path.join(this.cacheDir, `${trackHash}.%(ext)s`);
             const isYouTube = !track.uri?.includes('soundcloud.com') && !track.uri?.startsWith('scsearch');
 
-            // If circuit is open, download directly from SoundCloud
+            // If circuit is open (after waiting briefly for VPN rotation), download directly from SoundCloud
+            if (isYouTube && youtubeCircuit._isRotatingVpn) {
+                await youtubeCircuit.waitIfRotating(4500);
+            }
+
             if (isYouTube && youtubeCircuit.isOpen()) {
                 const fallback = this._getSoundCloudFallback(track);
                 if (fallback) {
@@ -1010,17 +1014,21 @@ class CacheManager {
                             });
                         }
                     });
-                    track.realSource = 'SoundCloud (Bypass Fallback)';
-                    const cleanQuery = this._getSoundCloudSearchQuery(track);
-                    track.fallbackUri = `https://soundcloud.com/search?q=${encodeURIComponent(cleanQuery)}`;
-                    this.saveTrackMeta(identifier, {
-                        identifier,
-                        realSource: 'SoundCloud (Bypass Fallback)',
-                        fallbackUri: track.fallbackUri,
-                        sourceUrl: fallback,
-                        cachedAt: Date.now()
-                    });
-                    if (fs.existsSync(targetPath)) return targetPath;
+                    if (this.isCached(identifier)) {
+                        track.realSource = 'SoundCloud (Bypass Fallback)';
+                        const cleanQuery = this._getSoundCloudSearchQuery(track);
+                        track.fallbackUri = `https://soundcloud.com/search?q=${encodeURIComponent(cleanQuery)}`;
+                        this.saveTrackMeta(identifier, {
+                            identifier,
+                            realSource: 'SoundCloud (Bypass Fallback)',
+                            fallbackUri: track.fallbackUri,
+                            sourceUrl: fallback,
+                            cachedAt: Date.now()
+                        });
+                        this._cachedStats = null;
+                        return targetPath;
+                    }
+                    throw new Error('SoundCloud fallback returned no audio');
                 }
             }
 
@@ -1101,6 +1109,9 @@ class CacheManager {
                             });
                         }
                     });
+                    if (!this.isCached(identifier)) {
+                        throw new Error('SoundCloud fallback returned no audio');
+                    }
                     track.realSource = 'SoundCloud (Bypass Fallback)';
                     const cleanQuery = this._getSoundCloudSearchQuery(track);
                     track.fallbackUri = `https://soundcloud.com/search?q=${encodeURIComponent(cleanQuery)}`;
