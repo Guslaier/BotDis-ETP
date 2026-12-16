@@ -20,7 +20,7 @@ const QUICK_COMMANDS = [
   { cmd: '/gplay', th: 'เปิดเพลงจาก YouTube, SoundCloud หรือพิมพ์ชื่อเพลง', en: 'Play songs from YouTube, SoundCloud, or keyword search' },
   { cmd: '/gautoplay', th: 'เปิดระบบเล่นเพลงต่อเนื่องอัตโนมัติแบบคุมธีม', en: 'Toggle theme-anchored continuous radio autoplay' },
   { cmd: '/gplaylist', th: 'นำเข้าเพลย์ลิสต์เข้าคิวได้ในคำสั่งเดียว', en: 'Import a full playlist directly into the queue' },
-  { cmd: '/gfilter', th: 'ปรับโทนเสียง Bassboost, Nightcore และตัวกรองเสียง', en: 'Apply audio filters like Bassboost or Nightcore' },
+  { cmd: '/gqueue', th: 'ดูรายการเพลงในคิวและลำดับเพลงถัดไป', en: 'View the current music queue and upcoming tracks' },
   { cmd: '/gfav', th: 'บันทึกและเปิดเพลงโปรดส่วนตัวของคุณ', en: 'Save and replay your personal favorite tracks' },
   { cmd: '/glyrics', th: 'เปิดดูเนื้อเพลงของเพลงที่กำลังเล่นอยู่', en: 'View lyrics for the currently playing track' }
 ];
