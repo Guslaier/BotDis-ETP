@@ -280,7 +280,7 @@ class AdminServer {
         const distDir = this.distDir;
 
         // --- Static HTML & SPA Routes ---
-        if (distDir && (pathname === '/' || pathname === '/donate' || pathname === '/topup' || pathname === '/admin' || pathname === '/dashboard' || pathname === '/dashboard.html' || pathname === '/admin.html')) {
+        if (distDir && (pathname === '/' || pathname === '/donate' || pathname === '/topup' || pathname === '/addbot' || pathname === '/invite' || pathname === '/admin' || pathname === '/dashboard' || pathname === '/dashboard.html' || pathname === '/admin.html')) {
             return this._sendHtml(res, path.join(distDir, 'index.html'));
         }
 
@@ -340,6 +340,30 @@ class AdminServer {
         }
 
         // --- Public APIs ---
+        if (pathname === '/api/public/bot-info' && req.method === 'GET') {
+            const botClientId = this.client.user?.id || '1525402020096249856';
+            const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${botClientId}&permissions=8&scope=bot%20applications.commands`;
+            const players = this.kazagumo?.players ? Array.from(this.kazagumo.players.values()) : [];
+            const activeStreams = players.filter(p => p && !p._destroyed && p.playing).length;
+            const guildCount = this.client.guilds?.cache?.size || 0;
+            const commandCount = this.client.commands?.size || 33;
+
+            return this._sendJson(res, 200, {
+                success: true,
+                bot: {
+                    id: botClientId,
+                    username: this.client.user?.username || 'GOOLIX',
+                    tag: this.client.user?.tag || 'GOOLIX',
+                    avatar: this.client.user?.displayAvatarURL?.({ size: 256 }) || '/goolix-avatar.jpg',
+                    guildCount,
+                    activeStreams,
+                    commandCount,
+                    online: Boolean(this.client.isReady?.())
+                },
+                inviteUrl
+            });
+        }
+
         if (pathname === '/api/public/verify-guild' && req.method === 'GET') {
             const guildId = query.guildId || '';
             const userId = query.userId || '';
