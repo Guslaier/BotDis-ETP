@@ -873,19 +873,35 @@ class CacheManager {
                 bitrate: String(bitrate)
             });
 
-            const remoteTimeoutMs = parseInt(process.env.REMOTE_NODE_TIMEOUT_MS || '10000', 10);
+            const remoteTimeoutMs = parseInt(process.env.REMOTE_NODE_TIMEOUT_MS || '22000', 10);
+            let settled = false;
             const req = http.request({
                 hostname: node.host,
                 port: node.port || 2333,
                 path: `/api/node/stream?${queryParams.toString()}`,
                 method: 'GET',
                 agent: this._httpAgent,
-                timeout: remoteTimeoutMs,
                 headers: {
                     'x-node-secret': process.env.NODE_AUTH_SECRET || ''
                 }
             }, (res) => {
+                clearTimeout(headerTimer);
+                if (settled) {
+                    res.resume();
+                    return;
+                }
+                settled = true;
+
+                // Disable socket idle timeout once streaming starts so backpressure or pauses never abort active playback
+                req.setTimeout(0);
+                res.setTimeout(0);
+                if (req.socket) {
+                    req.socket.setTimeout(0);
+                    req.socket.setKeepAlive(true, 15000);
+                }
+
                 if (res.statusCode !== 200) {
+                    res.resume();
                     return reject(new Error(`Remote node ${node.id} responded with status ${res.statusCode}`));
                 }
 
@@ -917,12 +933,18 @@ class CacheManager {
                 resolve(res);
             });
 
-            req.on('timeout', () => {
+            const headerTimer = setTimeout(() => {
+                if (settled) return;
+                settled = true;
                 req.destroy();
                 reject(new Error(`Remote node ${node.id} stream connection timed out`));
-            });
+            }, remoteTimeoutMs);
+            if (headerTimer.unref) headerTimer.unref();
 
             req.on('error', (err) => {
+                clearTimeout(headerTimer);
+                if (settled) return;
+                settled = true;
                 reject(err);
             });
 

@@ -258,6 +258,12 @@ class AudioNodeServer {
 
             // Stream audio endpoint: /api/node/stream?uri=...&seek=0&bitrate=64k&filter=off&volume=100
             if (pathname === '/api/node/stream' && req.method === 'GET') {
+                req.setTimeout(0);
+                res.setTimeout(0);
+                if (req.socket) {
+                    req.socket.setTimeout(0);
+                    req.socket.setKeepAlive(true, 15000);
+                }
                 const query = parsedUrl.query;
                 const uri = query.uri;
                 if (!uri) {
@@ -409,6 +415,9 @@ class AudioNodeServer {
 
             return this._sendJson(res, 404, { success: false, error: 'Endpoint not found' });
         });
+
+        this.server.requestTimeout = 0;
+        this.server.timeout = 0;
 
         this.server.listen(this.port, '0.0.0.0', () => {
             const vpnIp = proxyManager.getVpnSourceIp();
