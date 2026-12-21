@@ -123,6 +123,7 @@ class Player {
         this._starting = false; // in-flight guard
         this._consecutivePlayErrors = 0;
         this._isSkipping = false;
+        this._failedTrack = null; // track whose stream failed to start; its "skip" is not listener feedback
         this._destroyed = false;
         this._isStopping = false;
         this.previousTracks = [];
@@ -253,7 +254,7 @@ class Player {
             }
             console.error(`AudioPlayer error in guild ${this.guildId}:`, error.message);
             this.manager.emit('playerException', this, this.queue.current, error);
-            this.skip();
+            this.skip({ failed: true });
         });
     }
 
@@ -278,7 +279,14 @@ class Player {
             this._position = 0;
 
             if (finishedTrack) {
-                this.autoplayEngine.recordTrackOutcome(finishedTrack, playedMs, isSkip);
+                // A stream that never started is advanced past like a skip, but it says nothing about taste.
+                const streamFailed = this._failedTrack === finishedTrack;
+                this._failedTrack = null;
+                if (streamFailed) {
+                    this.autoplayEngine.recordTrackFailure(finishedTrack);
+                } else {
+                    this.autoplayEngine.recordTrackOutcome(finishedTrack, playedMs, isSkip);
+                }
                 this.queue.previous = finishedTrack;
                 this.previousTracks.push(finishedTrack);
                 if (this.previousTracks.length > 25) this.previousTracks.shift();
@@ -400,9 +408,14 @@ class Player {
             this._position = 0;
             this.playbackStartTime = Date.now();
             this.manager.emit('playerPrepare', this, track);
+            this._failedTrack = null;
             if (track) {
                 this.autoplayEngine.recordTrackPlay(track);
-                if (!track.isAutoplay) {
+                // A manual track changes the session; a preloaded pick equal to this very track would repeat it.
+                const preloaded = this._preloadedAutoplayTrack;
+                const preloadedIsThisTrack = preloaded && (preloaded === track
+                    || (preloaded.identifier && preloaded.identifier === track.identifier));
+                if (!track.isAutoplay || preloadedIsThisTrack) {
                     this._invalidateAutoplayPreload();
                 }
             }
@@ -474,6 +487,7 @@ class Player {
             if (this._destroyed || token !== this._playToken) return;
             console.error(`Failed to play track ${track.title}:`, error.message);
             this.manager.emit('playerException', this, track, error);
+            this._failedTrack = track;
             this.playing = false;
             if (this.audioPlayer.state.status !== AudioPlayerStatus.Idle) {
                 this._intentionalStop = true;
@@ -523,11 +537,16 @@ class Player {
         return this.pause(false);
     }
 
-    skip() {
+    /**
+     * @param {{ failed?: boolean }} [options] failed: playback broke on its own, nobody asked to skip.
+     */
+    skip(options) {
         if (this._destroyed || !this.connection) return false;
 
         const skippedTrack = this.queue.current;
         const playedMs = this.position;
+        const playbackFailed = Boolean(options && options.failed) || (Boolean(skippedTrack) && this._failedTrack === skippedTrack);
+        this._failedTrack = null;
 
         // Stop current playing stream immediately to silence audio
         this._intentionalStop = true;
@@ -542,7 +561,14 @@ class Player {
 
         // Archive current track into previousTracks stack and record skip feedback
         if (skippedTrack) {
-            const outcome = this.autoplayEngine.recordTrackOutcome(skippedTrack, playedMs, true);
+            // Only a listener's skip is feedback. A track that broke early was never really heard;
+            // one that broke late was listened to for as long as it lasted.
+            let outcome = { isEarlySkip: false };
+            if (playbackFailed && playedMs < 30000) {
+                this.autoplayEngine.recordTrackFailure(skippedTrack);
+            } else {
+                outcome = this.autoplayEngine.recordTrackOutcome(skippedTrack, playedMs, !playbackFailed);
+            }
             const skippedArtist = this._extractArtistName(skippedTrack);
             const preloadedArtist = this._preloadedAutoplayTrack ? this._extractArtistName(this._preloadedAutoplayTrack) : '';
             const seededFromSkipped = this._preloadedAutoplaySeedTrackId && skippedTrack.identifier === this._preloadedAutoplaySeedTrackId;
@@ -760,11 +786,16 @@ class Player {
 
         // Pre-fetch next autoplay song in background 3 seconds after playback starts
         this._autoplayPreloadTimer = setTimeout(async () => {
+            this._autoplayPreloadTimer = null;
             if (this._destroyed || this._isStopping || !this.connection || !this.autoplay || !this._isAutoplayAllowed() || this.queue.length > 0 || this._preloadedAutoplayTrack) return;
+            if (this.queue.current !== currentTrack) return;
             try {
                 console.log(`[Player:Autoplay] Pre-fetching next song in background for: "${currentTrack.title}"`);
                 const track = await this._findNextAutoplayTrack(currentTrack);
                 if (this._destroyed || this._isStopping || !this.connection) return;
+                // The search can outlive its track. Once playback has moved on (or is moving on and
+                // choosing for itself), this pick is stale and could even be the song now playing.
+                if (this.queue.current !== currentTrack || this._advancing || this._preloadedAutoplayTrack) return;
                 if (track && this.autoplay && this.queue.length === 0) {
                     this._preloadedAutoplayTrack = track;
                     this._preloadedAutoplaySeedTrackId = currentTrack?.identifier || null;

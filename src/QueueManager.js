@@ -316,6 +316,8 @@ class QueueManager extends EventEmitter {
         const cleanQuery = query ? query.trim() : '';
         const forcePlaylist = Boolean(options.forcePlaylist);
         const limit = Math.max(5, Math.min(options.limit || 25, 100));
+        // Keyword searches return 5 results unless the caller (autoplay fallback) asks for a wider net.
+        const resultCount = Math.max(1, Math.min(parseInt(options.results, 10) || 5, 15));
 
         if (!cleanQuery) {
             return { type: 'SEARCH', tracks: [] };
@@ -412,7 +414,7 @@ class QueueManager extends EventEmitter {
 
         // If explicit soundcloud engine requested
         if (options.engine === 'soundcloud') {
-            const scData = await this._fetchYtDlpJson(`scsearch5:${searchKeyword}`);
+            const scData = await this._fetchYtDlpJson(`scsearch${resultCount}:${searchKeyword}`);
             if (scData && scData.entries && scData.entries.length > 0) {
                 return {
                     type: 'SEARCH',
@@ -426,22 +428,22 @@ class QueueManager extends EventEmitter {
         // If YouTube Circuit is OPEN, fast-track directly to SoundCloud search (<2s)
         if (youtubeCircuit.isOpen()) {
             console.log(`[QueueManager] Circuit OPEN -> Fast-tracking search directly to SoundCloud for: "${searchKeyword}"`);
-            data = await this._fetchYtDlpJson(`scsearch5:${searchKeyword}`);
+            data = await this._fetchYtDlpJson(`scsearch${resultCount}:${searchKeyword}`);
         } else {
             // Primary: YouTube Search (fast flat metadata search ~1.5s)
-            data = await this._fetchYtDlpJson(`ytsearch5:${cleanQuery}`);
+            data = await this._fetchYtDlpJson(`ytsearch${resultCount}:${cleanQuery}`);
 
             // If YouTube search failed or returned 0 entries, search SoundCloud
             if (!data || !data.entries || data.entries.length === 0) {
                 console.log(`[QueueManager] YouTube search missed or blocked. Falling back to SoundCloud for: "${searchKeyword}"`);
-                data = await this._fetchYtDlpJson(`scsearch5:${searchKeyword}`);
+                data = await this._fetchYtDlpJson(`scsearch${resultCount}:${searchKeyword}`);
             }
         }
 
         // If still 0 entries, retry SoundCloud with sanitized query
         if ((!data || !data.entries || data.entries.length === 0) && sanitized && sanitized !== cleanQuery) {
             console.log(`[QueueManager] Secondary search attempt with sanitized keyword: "${sanitized}"`);
-            data = await this._fetchYtDlpJson(`scsearch5:${sanitized}`);
+            data = await this._fetchYtDlpJson(`scsearch${resultCount}:${sanitized}`);
         }
 
         if (data && data.entries && data.entries.length > 0) {
