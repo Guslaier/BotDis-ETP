@@ -1,15 +1,13 @@
-const { 
-    joinVoiceChannel, 
-    createAudioPlayer, 
-    createAudioResource, 
-    AudioPlayerStatus, 
-    VoiceConnectionStatus, 
+const {
+    joinVoiceChannel,
+    createAudioPlayer,
+    AudioPlayerStatus,
+    VoiceConnectionStatus,
     NoSubscriberBehavior,
-    entersState, 
-    StreamType 
+    entersState
 } = require('@discordjs/voice');
-const prism = require('prism-media');
 const crypto = require('crypto');
+const { createBufferedResource } = require('./helpers/opusResource');
 const CacheManager = require('./CacheManager');
 const settingsManager = require('./helpers/settingsManager');
 const subscriptionManager = require('./billing/subscriptionManager');
@@ -108,13 +106,11 @@ class Player {
         this.playbackStartTime = 0;
 
         this.queue = new PlayerQueue(this);
-        const maxMissedFrames = parseInt(process.env.MAX_MISSED_FRAMES || '350', 10);
-        this.audioPlayer = createAudioPlayer({
-            behaviors: {
-                noSubscriber: NoSubscriberBehavior.Play,
-                maxMissedFrames: maxMissedFrames
-            }
-        });
+        // Voice runs either here (a local VoiceConnection + AudioPlayer) or on an audio node
+        // (voiceSession, whose connection/player stand-ins speak the same API).
+        this.audioPlayer = null;
+        this.voiceSession = null;
+        this._selfDeaf = options.deaf !== false;
         this.connection = null;
         this.currentResource = null;
         this.currentProcess = null;
@@ -133,8 +129,18 @@ class Player {
         this._intentionalStop = false;
 
         this._setupVoiceConnection(options);
+        if (!this.audioPlayer) this.audioPlayer = this._createLocalAudioPlayer();
         this._setupAudioPlayer();
         this.enforceTierLimits();
+    }
+
+    _createLocalAudioPlayer() {
+        return createAudioPlayer({
+            behaviors: {
+                noSubscriber: NoSubscriberBehavior.Play,
+                maxMissedFrames: parseInt(process.env.MAX_MISSED_FRAMES || '350', 10)
+            }
+        });
     }
 
     _isAutoplayAllowed() {
@@ -188,35 +194,122 @@ class Player {
         return isSupp;
     }
 
-    _setupVoiceConnection(options) {
+    /**
+     * Joins (or moves to) this.voiceId. The first join sends voice to an audio node when one can
+     * carry it, so frames are paced on that machine instead of this one; otherwise voice is local.
+     */
+    _setupVoiceConnection(options = {}) {
         const guild = this.manager.client.guilds.cache.get(this.guildId);
         if (!guild) return;
+        if (options.deaf !== undefined) this._selfDeaf = options.deaf !== false;
 
+        if (this.voiceSession) {
+            this.voiceSession.move(this.voiceId, this._selfDeaf);
+            return;
+        }
+
+        if (!this.connection && !options.forceLocal) {
+            const nodeRouter = require('./cluster/NodeRouter');
+            const voiceNode = nodeRouter.selectVoiceNode(this.guildId, subscriptionManager.isSupporter(this.guildId));
+            if (voiceNode) {
+                this._setupRemoteVoice(guild, voiceNode);
+                return;
+            }
+        }
+
+        this._setupLocalVoice(guild);
+    }
+
+    _setupLocalVoice(guild) {
+        if (!this.audioPlayer) this.audioPlayer = this._createLocalAudioPlayer();
+        const isNew = !this.connection;
         this.connection = joinVoiceChannel({
             channelId: this.voiceId,
             guildId: this.guildId,
             adapterCreator: guild.voiceAdapterCreator,
-            selfDeaf: options.deaf !== false
+            selfDeaf: this._selfDeaf
         });
-
+        // Moving channels rejoins the same connection; its listeners are already in place.
+        if (!isNew) return;
         this.connection.subscribe(this.audioPlayer);
+        this._watchConnection(this.connection);
+    }
 
-        this.connection.on('error', error => console.error(`[VoiceConnection ERROR] guild ${this.guildId}:`, error.message));
+    _setupRemoteVoice(guild, node) {
+        const RemoteVoice = require('./cluster/RemoteVoice');
+        const session = RemoteVoice.createSession(node, {
+            guild,
+            channelId: this.voiceId,
+            selfDeaf: this._selfDeaf,
+            onLost: (reason) => this._onRemoteVoiceLost(session, reason)
+        });
+        this.voiceSession = session;
+        this.node = node;
+        this.connection = session.connection;
+        this.audioPlayer = session.player;
+        console.log(`[Player] Voice for guild ${this.guildId} runs on audio node "${node.name}" (${node.host}:${node.port || 2333})`);
+        this._watchConnection(this.connection);
+    }
 
-        entersState(this.connection, VoiceConnectionStatus.Ready, 20_000)
-            .then(() => console.log(`[Player] Voice connection ready for guild ${this.guildId}`))
-            .catch(err => console.error(`[Player] Voice connection error:`, err.message));
+    _watchConnection(connection) {
+        connection.on('error', error => console.error(`[VoiceConnection ERROR] guild ${this.guildId}:`, error.message));
 
-        this.connection.on(VoiceConnectionStatus.Disconnected, async () => {
+        entersState(connection, VoiceConnectionStatus.Ready, 20_000)
+            .then(() => console.log(`[Player] Voice connection ready for guild ${this.guildId}${this.voiceSession ? ' (remote)' : ''}`))
+            .catch(err => {
+                if (this.connection === connection) console.error(`[Player] Voice connection error:`, err.message);
+            });
+
+        connection.on(VoiceConnectionStatus.Disconnected, async () => {
             try {
                 await Promise.race([
-                    entersState(this.connection, VoiceConnectionStatus.Signalling, 5_000),
-                    entersState(this.connection, VoiceConnectionStatus.Connecting, 5_000),
+                    entersState(connection, VoiceConnectionStatus.Signalling, 5_000),
+                    entersState(connection, VoiceConnectionStatus.Connecting, 5_000),
                 ]);
             } catch {
-                this.destroy();
+                if (this.connection === connection) this.destroy();
             }
         });
+    }
+
+    /**
+     * The audio node carrying this guild's voice is gone. Voice moves back to the bot and the
+     * current track carries on from where it was, so a node restart costs a moment, not the session.
+     */
+    _onRemoteVoiceLost(session, reason) {
+        if (this._destroyed || this.voiceSession !== session) return;
+        const guild = this.manager.client.guilds.cache.get(this.guildId);
+        const track = this.queue.current;
+        const resumeAt = this.position;
+        const wasActive = Boolean(track) && (this.playing || this._starting || this.paused);
+        const wasPaused = this.paused;
+        console.warn(`[Player] Remote voice lost for guild ${this.guildId} (${reason}); moving voice back to the bot`);
+
+        this._playToken++;
+        try { this.audioPlayer.removeAllListeners(); } catch {}
+        try { this.connection.removeAllListeners(); } catch {}
+        this.voiceSession = null;
+        this.connection = null;
+        this.audioPlayer = null;
+        this.currentResource = null;
+        this.currentProcess = null;
+        this.playing = false;
+        this.paused = false;
+        this.node = null;
+
+        if (!guild) {
+            this.destroy();
+            return;
+        }
+        this._setupLocalVoice(guild);
+        this._setupAudioPlayer();
+
+        if (wasActive) {
+            this.queue.current = track;
+            this._executeSeek(resumeAt)
+                .then(() => { if (wasPaused && !this._destroyed) this.pause(true); })
+                .catch(() => {});
+        }
     }
 
     _setupAudioPlayer() {
@@ -364,38 +457,61 @@ class Player {
     }
 
     _createBufferedResource(stream) {
-        // High-capacity Opus demuxer buffer: buffers up to 250 Opus frames (~5-7s) in RAM (~180 KB)
-        // Prevents audio stutter caused by the default tiny 16-frame buffer in @discordjs/voice
-        const isWebm = stream && stream.streamType === 'webm/opus';
-        const demuxer = isWebm
-            ? new prism.opus.WebmDemuxer({ readableHighWaterMark: 250 })
-            : new prism.opus.OggDemuxer({ readableHighWaterMark: 250 });
+        return createBufferedResource(stream, this.volume ?? 100);
+    }
 
-        stream.on('error', (err) => {
-            try { demuxer.destroy(err); } catch {}
-        });
-        demuxer.on('error', (err) => {
-            console.error(`[AudioDemuxer] ${isWebm ? 'Webm' : 'Ogg'} demuxer stream error:`, err.message);
-        });
-
-        const demuxed = stream.pipe(demuxer);
-        demuxed.kill = () => {
-            try {
-                if (stream.kill) stream.kill();
-                else if (stream.destroy) stream.destroy();
-            } catch {}
-            try { demuxer.destroy(); } catch {}
-        };
-
-        const resource = createAudioResource(demuxed, { inputType: StreamType.Opus, inlineVolume: true });
-        if (resource.volume) {
-            resource.volume.setVolume(Math.max(0, (this.volume ?? 100) / 100));
+    /**
+     * Starts the track's audio at seekSeconds on whichever voice backend this player uses.
+     * Returns false when a newer play/skip/stop took over while the stream was being opened.
+     */
+    async _startAudio(track, seekSeconds, token) {
+        if (this.voiceSession) {
+            const player = this.audioPlayer;
+            this.currentProcess = null;
+            this.currentResource = { volume: { setVolume: (v) => player.setVolume(Math.round(v * 100)) } };
+            const result = await player.playRemote({
+                track,
+                seek: seekSeconds,
+                filter: this.audioFilter || 'off',
+                bitrate: this.getBitrate(),
+                volume: this.volume ?? 100
+            });
+            if (result && result.realSource) track.realSource = result.realSource;
+            if (result && result.fallbackUri) track.fallbackUri = result.fallbackUri;
+            return !this._destroyed && !this._isStopping && token === this._playToken && Boolean(this.connection);
         }
 
-        return {
-            resource,
-            stream: demuxed
-        };
+        const stream = await CacheManager.createTrackStream(
+            track,
+            seekSeconds,
+            100,
+            (proc) => {
+                if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) {
+                    try { proc.kill(); } catch {}
+                    return;
+                }
+                this.currentProcess = proc;
+            },
+            {
+                audioFilter: this.audioFilter || 'off',
+                bitrate: this.getBitrate(),
+                node: this.node,
+                player: this
+            }
+        );
+
+        if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) {
+            if (stream && stream.kill) {
+                try { stream.kill(); } catch {}
+            }
+            return false;
+        }
+
+        const buffered = this._createBufferedResource(stream);
+        this.currentProcess = buffered.stream;
+        this.currentResource = buffered.resource;
+        this.audioPlayer.play(buffered.resource);
+        return true;
     }
 
     async playTrack(track) {
@@ -439,46 +555,17 @@ class Player {
 
             if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) return;
 
-            const nodeRouter = require('./cluster/NodeRouter');
-            const isSupporter = subscriptionManager.isSupporter(this.guildId);
-            if (!this.node || this.node.status !== 'online' || this.node.type === 'local' || (nodeRouter.isNodeStreamHealthy && !nodeRouter.isNodeStreamHealthy(this.node))) {
-                const bestNode = nodeRouter.selectBestNode(this.guildId, isSupporter);
-                if (bestNode) this.node = bestNode;
+            // Remote voice streams on its own node; local voice picks a stream source per track.
+            if (!this.voiceSession) {
+                const nodeRouter = require('./cluster/NodeRouter');
+                const isSupporter = subscriptionManager.isSupporter(this.guildId);
+                if (!this.node || this.node.status !== 'online' || this.node.type === 'local' || (nodeRouter.isNodeStreamHealthy && !nodeRouter.isNodeStreamHealthy(this.node))) {
+                    const bestNode = nodeRouter.selectBestNode(this.guildId, isSupporter);
+                    if (bestNode) this.node = bestNode;
+                }
             }
 
-            // Direct real-time streaming with early process tracker
-            const stream = await CacheManager.createTrackStream(
-                track, 
-                0, 
-                100, 
-                (proc) => {
-                    if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) {
-                        try { proc.kill(); } catch {}
-                        return;
-                    }
-                    this.currentProcess = proc;
-                },
-                {
-                    audioFilter: this.audioFilter || 'off',
-                    bitrate: this.getBitrate(),
-                    node: this.node,
-                    player: this
-                }
-            );
-
-            if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) {
-                if (stream && stream.kill) {
-                    try { stream.kill(); } catch {}
-                }
-                return;
-            }
-
-            const buffered = this._createBufferedResource(stream);
-            this.currentProcess = buffered.stream;
-            const resource = buffered.resource;
-
-            this.currentResource = resource;
-            this.audioPlayer.play(resource);
+            if (!(await this._startAudio(track, 0, token))) return;
             console.log(`[Player] Audio resource dispatched to voice channel in ${Date.now() - streamPrepStart}ms: "${track.title}"`);
             this.manager.emit('playerStart', this, track);
             this._preCacheNextTrack();
@@ -864,40 +951,13 @@ class Player {
             }
 
             const seekSeconds = Math.max(0, Math.floor(positionMs / 1000));
-            const stream = await CacheManager.createTrackStream(
-                this.queue.current, 
-                seekSeconds, 
-                100, 
-                (proc) => {
-                    if (this._destroyed || this._isStopping || token !== this._playToken) {
-                        try { proc.kill(); } catch {}
-                        return;
-                    }
-                    this.currentProcess = proc;
-                },
-                {
-                    audioFilter: this.audioFilter || 'off',
-                    bitrate: this.getBitrate(),
-                    node: this.node,
-                    player: this
-                }
-            );
-
-            if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) {
-                if (stream && stream.kill) try { stream.kill(); } catch {}
-                return;
-            }
-
-            const buffered = this._createBufferedResource(stream);
-            this.currentProcess = buffered.stream;
-            const resource = buffered.resource;
-
-            this.currentResource = resource;
             this.position = positionMs;
             this.playbackStartTime = Date.now();
-            this.audioPlayer.play(resource);
+            if (!(await this._startAudio(this.queue.current, seekSeconds, token))) return;
+            this.position = positionMs;
+            this.playbackStartTime = Date.now();
         } catch (error) {
-            console.error('[Player] Seek error:', error.message);
+            if (token === this._playToken) console.error('[Player] Seek error:', error.message);
         } finally {
             this._starting = false;
         }
@@ -1021,6 +1081,7 @@ class Player {
             } catch {}
             this.connection = null;
         }
+        this.voiceSession = null;
 
         if (this.manager && this.manager.players) {
             this.manager.players.delete(this.guildId);

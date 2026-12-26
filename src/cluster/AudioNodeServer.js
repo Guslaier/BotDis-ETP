@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const cacheManager = require('../CacheManager');
 const proxyManager = require('../helpers/proxyManager');
 const youtubeCircuit = require('../helpers/youtubeCircuit');
+const VoiceWorker = require('./VoiceWorker');
 
 // Clear system proxy variables so yt-dlp always uses direct residential internet when no proxy configured
 delete process.env.http_proxy;
@@ -27,6 +28,7 @@ class AudioNodeServer {
         this.activeStreams = 0;
         this.isDraining = false;
         this.server = null;
+        this.voiceWorker = null;
         this.lastCpuMeasure = { idle: 0, total: 0, time: Date.now() };
     }
 
@@ -133,6 +135,51 @@ class AudioNodeServer {
         return false;
     }
 
+    // HTTP streams plus voice sessions this node is playing to Discord itself.
+    _activeRooms() {
+        return this.activeStreams + (this.voiceWorker ? this.voiceWorker.sessionCount : 0);
+    }
+
+    _capabilities() {
+        return this.voiceWorker ? ['stream', 'voice'] : ['stream'];
+    }
+
+    /**
+     * Opens an Ogg/WebM Opus stream for a track: straight from the disk cache when it is there,
+     * otherwise a live pipe, caching the track in the background for next time.
+     * The returned stream has kill(), streamType, and the track gains realSource/fallbackUri.
+     */
+    async _openTrackStream(track, seekSeconds = 0, filter = 'off', bitrate = '64k', volume = 100) {
+        const identifier = track.identifier || crypto.createHash('md5').update(track.uri || '').digest('hex').slice(0, 20);
+        track.identifier = identifier;
+        if (!track.length && track.duration) track.length = track.duration * 1000;
+        const targetPath = cacheManager.getTrackPath(identifier);
+        const title = track.title || 'Track';
+
+        if (cacheManager.isCached(identifier)) {
+            console.log(`[AudioNode] Disk Cache HIT for "${title}" (Instant 0ms start)`);
+            const meta = cacheManager.getTrackMeta(identifier);
+            if (meta && meta.realSource) {
+                track.realSource = meta.realSource;
+                if (meta.fallbackUri) track.fallbackUri = meta.fallbackUri;
+            } else {
+                track.realSource = (track.uri && track.uri.includes('soundcloud.com')) ? 'SoundCloud (Direct)' : 'YouTube (Direct)';
+            }
+            return cacheManager._streamFromDisk(targetPath, seekSeconds, volume, null, filter, bitrate, identifier);
+        }
+
+        const spawned = await cacheManager._spawnPipedStream(track, track.uri, seekSeconds, volume, false, null, filter, bitrate);
+        // Delay background caching by 5s so it doesn't fight live stream for initial buffer
+        if (seekSeconds === 0) {
+            setTimeout(() => {
+                if (!cacheManager.isCached(identifier)) {
+                    cacheManager.prepareTrack(track, true).catch(() => {});
+                }
+            }, 5000).unref();
+        }
+        return spawned;
+    }
+
     _sendJson(res, statusCode, data) {
         const payload = JSON.stringify(data);
         res.writeHead(statusCode, {
@@ -170,9 +217,10 @@ class AudioNodeServer {
                     id: this.id,
                     name: this.name,
                     status: this.isDraining ? 'draining' : 'online',
-                    activeRooms: this.activeStreams,
+                    activeRooms: this._activeRooms(),
                     maxRooms: this.maxRooms,
                     maxFreeRooms: this.maxFreeRooms,
+                    capabilities: this._capabilities(),
                     uptime: process.uptime()
                 });
             }
@@ -196,7 +244,9 @@ class AudioNodeServer {
                     id: this.id,
                     name: this.name,
                     status: this.isDraining ? 'draining' : 'online',
-                    activeRooms: this.activeStreams,
+                    activeRooms: this._activeRooms(),
+                    voiceSessions: this.voiceWorker ? this.voiceWorker.sessionCount : 0,
+                    capabilities: this._capabilities(),
                     maxRooms: this.maxRooms,
                     maxFreeRooms: this.maxFreeRooms,
                     activeSpawns: typeof cacheManager.getActiveSpawns === 'function' ? cacheManager.getActiveSpawns() : 0,
@@ -305,39 +355,7 @@ class AudioNodeServer {
 
                 try {
                     const track = { title, uri, identifier, duration, length: duration * 1000, isStream };
-                    const targetPath = cacheManager.getTrackPath(identifier);
-
-                    let spawned = null;
-                    if (cacheManager.isCached(identifier)) {
-                        console.log(`[AudioNode] Disk Cache HIT for "${title}" (Instant 0ms start)`);
-                        const meta = cacheManager.getTrackMeta(identifier);
-                        if (meta && meta.realSource) {
-                            track.realSource = meta.realSource;
-                            if (meta.fallbackUri) track.fallbackUri = meta.fallbackUri;
-                        } else {
-                            track.realSource = (track.uri && track.uri.includes('soundcloud.com')) ? 'SoundCloud (Direct)' : 'YouTube (Direct)';
-                        }
-                        spawned = cacheManager._streamFromDisk(targetPath, seekSeconds, volume, null, filter, bitrate, identifier);
-                    } else {
-                        spawned = await cacheManager._spawnPipedStream(
-                            track,
-                            uri,
-                            seekSeconds,
-                            volume,
-                            false,
-                            null,
-                            filter,
-                            bitrate
-                        );
-                        // Delay background caching by 5s so it doesn't fight live stream for initial buffer
-                        if (seekSeconds === 0) {
-                            setTimeout(() => {
-                                if (!isTerminated && !cacheManager.isCached(identifier)) {
-                                    cacheManager.prepareTrack(track, true).catch(() => {});
-                                }
-                            }, 5000).unref();
-                        }
-                    }
+                    const spawned = await this._openTrackStream(track, seekSeconds, filter, bitrate, volume);
 
                     if (isTerminated) {
                         try { spawned.kill(); } catch {}
@@ -419,6 +437,18 @@ class AudioNodeServer {
         this.server.requestTimeout = 0;
         this.server.timeout = 0;
 
+        // Remote voice: the bot hands this node its voice sessions and the node sends audio to Discord.
+        if ((process.env.NODE_VOICE || 'on').toLowerCase() !== 'off') {
+            this.voiceWorker = new VoiceWorker({
+                checkAuth: (req) => this._checkAuth(req),
+                openTrackStream: (track, seek, filter, bitrate) => {
+                    if (this.isDraining) return Promise.reject(new Error('Node is draining'));
+                    return this._openTrackStream(track, seek, filter, bitrate, 100);
+                }
+            });
+            this.voiceWorker.attach(this.server);
+        }
+
         this.server.listen(this.port, '0.0.0.0', () => {
             const vpnIp = proxyManager.getVpnSourceIp();
             const exitIp = proxyManager.lastExitIp || vpnIp || 'Direct';
@@ -426,7 +456,7 @@ class AudioNodeServer {
             console.log(`[AudioNode] Worker Server Online on port ${this.port}`);
             console.log(`[AudioNode] ID: ${this.id} | Name: ${this.name}`);
             console.log(`[AudioNode] VPN Egress: ${proxyManager.getVpnServerName()} (Exit IP: ${exitIp})`);
-            console.log(`[AudioNode] Capacity: ${this.maxRooms} streams`);
+            console.log(`[AudioNode] Capacity: ${this.maxRooms} streams | Remote voice: ${this.voiceWorker ? 'ON' : 'OFF'}`);
             console.log(`=======================================================`);
         });
     }

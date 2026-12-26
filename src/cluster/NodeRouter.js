@@ -288,6 +288,8 @@ class NodeRouter extends EventEmitter {
                         node.activeSpawns = parsed.activeSpawns || 0;
                         node.maxSpawns = parsed.maxSpawns || 2;
                         node.queuedSpawns = parsed.queuedSpawns || 0;
+                        node.voice = Array.isArray(parsed.capabilities) && parsed.capabilities.includes('voice');
+                        node.voiceSessions = parsed.voiceSessions || 0;
                         node.latency = Date.now() - pingStart;
                         node.lastPing = Date.now();
                     } catch (e) {
@@ -511,6 +513,22 @@ class NodeRouter extends EventEmitter {
         });
 
         return availableNodes[0];
+    }
+
+    /**
+     * The audio node that should carry a guild's voice connection, or null to keep voice local.
+     * VOICE_MODE=local turns remote voice off; the default sends voice to a capable node when one is up.
+     */
+    selectVoiceNode(guildId, isSupporter = false) {
+        if ((process.env.VOICE_MODE || 'auto').toLowerCase().trim() === 'local') return null;
+        const canCarry = (n) => n && n.type === 'remote' && n.voice && n.status === 'online'
+            && this.isNodeStreamHealthy(n) && (n.activeRooms || 0) < (n.maxRooms || 0);
+        const best = this.selectBestNode(guildId, isSupporter);
+        if (canCarry(best)) return best;
+        const capable = Array.from(this.nodes.values())
+            .filter(canCarry)
+            .sort((a, b) => (a.activeRooms / Math.max(1, a.maxRooms)) - (b.activeRooms / Math.max(1, b.maxRooms)));
+        return capable[0] || null;
     }
 
     async updateNodeConfig(nodeId, config = {}) {
