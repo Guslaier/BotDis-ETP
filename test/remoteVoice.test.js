@@ -93,6 +93,8 @@ let worker;
 let voice;
 let node;
 let opened;
+let warmed;
+let onOpen;
 
 beforeEach(async () => {
     mock.method(console, 'log', () => {});
@@ -100,15 +102,19 @@ beforeEach(async () => {
     process.env.NODE_AUTH_SECRET = SECRET;
     voice = fakeVoice();
     opened = [];
+    warmed = [];
+    onOpen = () => {};
     worker = new VoiceWorker({
         voice,
         graceMs: 1000,
+        warmTrackStream: (track, filter, bitrate) => warmed.push([track.uri, filter, bitrate]),
         checkAuth: (req) => req.headers['x-node-secret'] === SECRET,
         openTrackStream: async (track, seek, filter, bitrate) => {
             const stream = new PassThrough();
             stream.kill = () => { stream.killed = true; };
             track.realSource = 'YouTube (Direct)';
             opened.push({ track, seek, filter, bitrate, stream });
+            onOpen(track, seek);
             return stream;
         },
         createResource: (stream, volume) => ({ stream, resource: { volume: { setVolume(v) { this.value = v; } }, initial: volume } })
@@ -281,4 +287,48 @@ test('a socket without the node secret is refused', async () => {
         ws.on('error', () => r('refused'));
     });
     assert.equal(outcome, 'refused');
+});
+
+test('a measured track plays at its corrected volume, also after a volume change and a seek', async () => {
+    const { session, nodeConn, nodePlayer } = await joinedSession();
+    nodeConn.setStatus('ready');
+    const track = { uri: 'u1', title: 'One', identifier: 'one' };
+    onOpen = (t, seek) => { if (seek === 0 && t.identifier === 'one') t.gain = 0.5; };
+    await session.player.playRemote({ track, volume: 80 });
+    await waitFor(() => nodePlayer.resource?.volume.value === 0.4);
+    session.player.setVolume(100);
+    await waitFor(() => nodePlayer.resource.volume.value === 0.5);
+
+    const before = nodePlayer.resource;
+    await session.player.playRemote({ track, seek: 30, volume: 100 });
+    await waitFor(() => nodePlayer.resource !== before && nodePlayer.resource.volume.value === 0.5);
+
+    const seeked = nodePlayer.resource;
+    await session.player.playRemote({ track: { uri: 'u2', title: 'Two', identifier: 'two' }, volume: 100 });
+    await waitFor(() => nodePlayer.resource !== seeked);
+    assert.equal(nodePlayer.resource.volume.value, undefined, 'the next song does not inherit it');
+});
+
+test('a correction measured mid-song is eased in, and never touches the next song', async () => {
+    const { session, nodeConn, nodePlayer } = await joinedSession();
+    nodeConn.setStatus('ready');
+    await session.player.playRemote({ track: { uri: 'u1', title: 'One', identifier: 'one' }, volume: 100 });
+    await waitFor(() => nodePlayer.resource);
+    const first = nodePlayer.resource;
+    opened[0].track.onGain(0.5);
+    await waitFor(() => first.volume.value < 1);
+    assert.ok(first.volume.value > 0.9, 'it starts near the old volume');
+
+    await session.player.playRemote({ track: { uri: 'u2', title: 'Two', identifier: 'two' }, volume: 100 });
+    await waitFor(() => nodePlayer.resource !== first);
+    opened[0].track.onGain(0.2); // a late result for the song that is over
+    await new Promise(r => setTimeout(r, 250));
+    assert.equal(nodePlayer.resource.volume.value, undefined);
+});
+
+test('a song can be announced to the node before it is played', async () => {
+    const { session } = await joinedSession();
+    assert.equal(session.warm({ track: { uri: 'u1' }, filter: 'off', bitrate: '128k' }), true);
+    await waitFor(() => warmed.length === 1);
+    assert.deepEqual(warmed[0], ['u1', 'off', '128k']);
 });

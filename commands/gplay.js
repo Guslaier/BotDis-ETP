@@ -89,7 +89,8 @@ module.exports = {
         // Fast Single-Pass Search with built-in Anti-Ban and Fallback
         const result = await kazagumo.search(query, {
             requester: interaction.user,
-            forcePlaylist
+            forcePlaylist,
+            player
         });
 
         if (!result.tracks.length) {

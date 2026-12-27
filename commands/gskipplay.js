@@ -40,7 +40,9 @@ module.exports = {
         }
 
         const result = await kazagumo.search(query, {
-            requester: interaction.user
+            requester: interaction.user,
+            player,
+            playNow: true
         });
 
         if (!result.tracks.length) {

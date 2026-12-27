@@ -8,11 +8,15 @@ const {
 } = require('@discordjs/voice');
 const crypto = require('crypto');
 const { createBufferedResource } = require('./helpers/opusResource');
+const { adapterFor } = require('./helpers/voiceHandover');
 const CacheManager = require('./CacheManager');
 const settingsManager = require('./helpers/settingsManager');
 const subscriptionManager = require('./billing/subscriptionManager');
 const featureManager = require('./helpers/featureManager');
 const AutoplayEngine = require('./helpers/autoplayEngine');
+
+// How long voice stays on the bot after a node failure before trying a node again.
+const VOICE_RETURN_DELAY_MS = 60000;
 
 class PlayerQueue extends Array {
     static get [Symbol.species]() {
@@ -27,11 +31,13 @@ class PlayerQueue extends Array {
     }
 
     add(track) {
+        const wasEmpty = this.length === 0;
         if (Array.isArray(track)) {
             this.push(...track);
         } else {
             this.push(track);
         }
+        if (wasEmpty && this.player && this.player.warmUp) this.player.warmUp(this[0]);
         if (this.player && this.player._invalidateAutoplayPreload) {
             this.player._invalidateAutoplayPreload();
         }
@@ -119,6 +125,8 @@ class Player {
         this._starting = false; // in-flight guard
         this._consecutivePlayErrors = 0;
         this._isSkipping = false;
+        this._voiceFellBack = false; // voice left its node; go back once a node can carry it again
+        this._voiceReturnAt = 0;
         this._failedTrack = null; // track whose stream failed to start; its "skip" is not listener feedback
         this._destroyed = false;
         this._isStopping = false;
@@ -226,7 +234,7 @@ class Player {
         this.connection = joinVoiceChannel({
             channelId: this.voiceId,
             guildId: this.guildId,
-            adapterCreator: guild.voiceAdapterCreator,
+            adapterCreator: adapterFor(guild),
             selfDeaf: this._selfDeaf
         });
         // Moving channels rejoins the same connection; its listeners are already in place.
@@ -286,23 +294,12 @@ class Player {
         console.warn(`[Player] Remote voice lost for guild ${this.guildId} (${reason}); moving voice back to the bot`);
 
         this._playToken++;
-        try { this.audioPlayer.removeAllListeners(); } catch {}
-        try { this.connection.removeAllListeners(); } catch {}
-        this.voiceSession = null;
-        this.connection = null;
-        this.audioPlayer = null;
-        this.currentResource = null;
-        this.currentProcess = null;
-        this.playing = false;
-        this.paused = false;
-        this.node = null;
-
         if (!guild) {
+            this._dropVoice();
             this.destroy();
             return;
         }
-        this._setupLocalVoice(guild);
-        this._setupAudioPlayer();
+        this._moveVoiceHome(guild);
 
         if (wasActive) {
             this.queue.current = track;
@@ -310,6 +307,90 @@ class Player {
                 .then(() => { if (wasPaused && !this._destroyed) this.pause(true); })
                 .catch(() => {});
         }
+    }
+
+    /** Lets go of the current voice backend without leaving the channel. */
+    _dropVoice() {
+        const { connection, audioPlayer, voiceSession } = this;
+        this.voiceSession = null;
+        this.connection = null;
+        this.audioPlayer = null;
+        this.currentResource = null;
+        if (this.currentProcess) {
+            try { this.currentProcess.kill(); } catch {}
+            this.currentProcess = null;
+        }
+        this.playing = false;
+        this.paused = false;
+        this.node = null;
+
+        try { audioPlayer.removeAllListeners(); } catch {}
+        try { connection.removeAllListeners(); } catch {}
+        if (voiceSession) {
+            try { voiceSession.detach(); } catch {}
+        } else {
+            // Nobody listens to these any more, and an unhandled 'error' event would crash the bot.
+            try { audioPlayer.on('error', () => {}); audioPlayer.stop(true); } catch {}
+            try { connection.on('error', () => {}); connection.destroy(false); } catch {}
+        }
+    }
+
+    _moveVoiceHome(guild) {
+        this._dropVoice();
+        this._voiceFellBack = true;
+        this._voiceReturnAt = Date.now() + VOICE_RETURN_DELAY_MS;
+        this._setupLocalVoice(guild);
+        this._setupAudioPlayer();
+    }
+
+    /**
+     * Voice that fell back to the bot returns to a node between songs, where nobody hears the switch.
+     */
+    _returnVoiceToNode() {
+        if (!this._voiceFellBack || this.voiceSession || Date.now() < this._voiceReturnAt) return;
+        const guild = this.manager.client.guilds.cache.get(this.guildId);
+        const nodeRouter = require('./cluster/NodeRouter');
+        const node = guild && nodeRouter.selectVoiceNode(this.guildId, subscriptionManager.isSupporter(this.guildId));
+        if (!node) return;
+        console.log(`[Player] Audio node is back; moving voice for guild ${this.guildId} to it again`);
+        this._voiceFellBack = false;
+        this._dropVoice();
+        this._setupRemoteVoice(guild, node);
+        this._setupAudioPlayer();
+    }
+
+    /** Waits until audio can be heard. A node that cannot connect hands voice back to the bot. */
+    async _waitForVoice() {
+        if (this.connection.state.status === VoiceConnectionStatus.Ready) return;
+        try {
+            await entersState(this.connection, VoiceConnectionStatus.Ready, 15_000);
+        } catch (err) {
+            const guild = this.manager.client.guilds.cache.get(this.guildId);
+            if (!this.voiceSession || this._destroyed || this._isStopping || !guild) throw err;
+            console.warn(`[Player] Node voice for guild ${this.guildId} did not connect; moving voice to the bot`);
+            this._moveVoiceHome(guild);
+            await entersState(this.connection, VoiceConnectionStatus.Ready, 15_000);
+        }
+    }
+
+    /**
+     * Tells the node which song is coming so it can start opening it before play is requested.
+     * Only useful when that song is what will be heard next: the room is idle, or about to skip to it.
+     */
+    warmUp(track, playNow = false) {
+        if (!track || !track.uri || !this.voiceSession || this._destroyed || this._isStopping) return;
+        if (!playNow && (this.playing || this.paused || this._starting || this._advancing)) return;
+        this.voiceSession.warm({ track, filter: this.audioFilter || 'off', bitrate: this.getBitrate() });
+    }
+
+    /** Pauses as soon as the audio that is still loading starts. */
+    async pauseWhenPlaying() {
+        try {
+            await entersState(this.audioPlayer, AudioPlayerStatus.Playing, 20_000);
+        } catch {
+            return false;
+        }
+        return this.pause(true);
     }
 
     _setupAudioPlayer() {
@@ -514,14 +595,14 @@ class Player {
         return true;
     }
 
-    async playTrack(track) {
+    async playTrack(track, startAtMs = 0) {
         if (this._destroyed || this._isStopping || !this.connection) return;
         const token = ++this._playToken;
         this._starting = true;
         let shouldAdvanceAfterError = false;
         try {
             this.queue.current = track;
-            this._position = 0;
+            this._position = startAtMs;
             this.playbackStartTime = Date.now();
             this.manager.emit('playerPrepare', this, track);
             this._failedTrack = null;
@@ -538,8 +619,9 @@ class Player {
 
             if (!this.connection) return;
 
+            this._returnVoiceToNode();
             if (this.connection.state.status !== VoiceConnectionStatus.Ready) {
-                await entersState(this.connection, VoiceConnectionStatus.Ready, 15_000);
+                await this._waitForVoice();
                 if (this._destroyed || this._isStopping || token !== this._playToken || !this.connection) return;
             }
 
@@ -565,7 +647,7 @@ class Player {
                 }
             }
 
-            if (!(await this._startAudio(track, 0, token))) return;
+            if (!(await this._startAudio(track, Math.floor(startAtMs / 1000), token))) return;
             console.log(`[Player] Audio resource dispatched to voice channel in ${Date.now() - streamPrepStart}ms: "${track.title}"`);
             this.manager.emit('playerStart', this, track);
             this._preCacheNextTrack();

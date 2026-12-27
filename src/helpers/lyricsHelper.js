@@ -4,6 +4,8 @@ const path = require('path');
 const crypto = require('crypto');
 const proxyManager = require('./proxyManager');
 
+const MAX_SYNC_DRIFT_SEC = 3;
+
 class LyricsHelper {
     constructor() {
         this.cache = new Map();
@@ -29,6 +31,38 @@ class LyricsHelper {
             .trim();
     }
 
+    /** Timed lines from LRC text, sorted: [{ timeMs, text }]. Empty when it has no timestamps. */
+    parseLrc(lrc) {
+        const lines = [];
+        const offsetMs = parseInt((String(lrc || '').match(/\[offset:\s*([+-]?\d+)\s*\]/i) || [])[1], 10) || 0;
+        for (const raw of String(lrc || '').split(/\r?\n/)) {
+            const stamps = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+            if (stamps.length === 0) continue;
+            const text = raw.replace(/\[\d+:\d+(?:\.\d+)?\]/g, '').trim();
+            for (const [, min, sec] of stamps) {
+                // A positive LRC offset means the lyrics should appear earlier.
+                lines.push({ timeMs: Math.max(0, Math.round((Number(min) * 60 + Number(sec)) * 1000) - offsetMs), text });
+            }
+        }
+        return lines.sort((a, b) => a.timeMs - b.timeMs);
+    }
+
+    /**
+     * Timestamps only fit the recording they were made for. A music video with an intro has another
+     * length, so its duration has to match, and the title has to be the same song.
+     */
+    _pickSynced(list, track, title) {
+        const duration = track.duration || (track.length ? track.length / 1000 : 0);
+        if (!duration) return null;
+        const key = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+        const wanted = key(title);
+        return list.find((hit) => {
+            const name = key(hit.trackName || hit.name);
+            return hit.syncedLyrics && name && wanted.includes(name)
+                && Math.abs((hit.duration || 0) - duration) <= MAX_SYNC_DRIFT_SEC;
+        }) || null;
+    }
+
     async getLyrics(track) {
         if (!track) return null;
         const identifier = track.identifier || crypto.createHash('md5').update(track.uri || '').digest('hex').slice(0, 20);
@@ -43,12 +77,13 @@ class LyricsHelper {
         const cleanTitle = this.cleanTitle(rawTitle);
 
         // Tier 1: Try LRCLIB API (Best for international, pop, K-pop, and major Thai hits)
-        const lrcResult = await this._fetchFromLrclib(cleanTitle, author);
+        const lrcResult = await this._fetchFromLrclib(cleanTitle, author, track);
         if (lrcResult) {
             const res = {
                 title: cleanTitle || rawTitle,
                 artist: author,
-                lyrics: this.cleanLyrics(lrcResult),
+                lyrics: this.cleanLyrics(lrcResult.text),
+                synced: lrcResult.synced,
                 source: 'LRCLIB Database'
             };
             this._saveCache(identifier, res);
@@ -73,7 +108,7 @@ class LyricsHelper {
         return null;
     }
 
-    async _fetchFromLrclib(title, author) {
+    async _fetchFromLrclib(title, author, track) {
         const queryCandidates = [];
         if (title && author && !title.toLowerCase().includes(author.toLowerCase())) {
             queryCandidates.push(`${title} ${author}`);
@@ -92,9 +127,13 @@ class LyricsHelper {
                 if (!res.ok) continue;
                 const list = await res.json();
                 if (Array.isArray(list) && list.length > 0) {
-                    const hit = list.find(x => x.plainLyrics || x.syncedLyrics);
+                    const timed = this._pickSynced(list, track, `${title} ${track.title || ''}`);
+                    const hit = timed || list.find(x => x.plainLyrics || x.syncedLyrics);
                     if (hit) {
-                        return hit.plainLyrics || hit.syncedLyrics;
+                        return {
+                            text: hit.plainLyrics || hit.syncedLyrics,
+                            synced: timed ? this.parseLrc(timed.syncedLyrics) : null
+                        };
                     }
                 }
             } catch {}

@@ -87,19 +87,21 @@ module.exports = {
                     name: isEn ? '🛡️ System & Localization' : '🛡️ หมวดข้อมูล & ตั้งค่าภาษา (System & Settings)',
                     value: isEn ? [
                         '`/glang` - Switch server bot language (Thai 🇹🇭 / English 🇬🇧)',
+                        '`/gdj` - Set the DJ role that controls playback; others vote to skip [Manage Server]',
                         '`/gwelcome` - Show welcome onboarding card & language switcher',
                         '`/gnowplaying` - View interactive now-playing dashboard card',
                         '`/gcleancard` - Clean up lingering music cards in text channel',
-                        '`/glyrics` - Search and display song lyrics',
+                        '`/glyrics` - Show song lyrics, following the song when timed lyrics exist',
                         '`/gstats` - View bot statistics, active servers, listeners, and uptime',
                         '`/gping` - Check Discord API latency and bot ping',
                         '`/ghelp` - Open this manual'
                     ].join('\n') : [
                         '`/glang` - เปลี่ยนภาษาการสื่อสารของบอท (ภาษาไทย 🇹🇭 / English 🇬🇧)',
+                        '`/gdj` - ตั้ง DJ role ให้คุมเพลง คนอื่นโหวตข้ามเพลงได้ [Manage Server]',
                         '`/gwelcome` - แสดงการ์ดแนะนำตัว แผงเลือกภาษา และสิทธิ์ Supporter',
                         '`/gnowplaying` - ดูการ์ดเพลงและแผงปุ่มควบคุม Now Playing',
                         '`/gcleancard` - กวาดล้างการ์ดเพลงเก่าหรือการ์ดที่ค้างอยู่ในห้องแชท',
-                        '`/glyrics` - ค้นหาและดูเนื้อเพลง',
+                        '`/glyrics` - ดูเนื้อเพลง (วิ่งตามเพลงถ้าเพลงนั้นมีเวลากำกับ)',
                         '`/gstats` - ดูสถิติการใช้งานบอท เซิร์ฟเวอร์ทั้งหมด และเวลาทำงานต่อเนื่อง',
                         '`/gping` - ตรวจสอบความหน่วงและปิงของบอท',
                         '`/ghelp` - เปิดหน้าต่างคู่มือนี้'

@@ -11,7 +11,7 @@ const { WebSocketServer } = require('ws');
  * Protocol (JSON over WebSocket at /api/node/voice, authenticated like every node endpoint):
  *   bot -> node: hello { userId, sids[] } | join { sid, guildId, channelId, selfDeaf, userId }
  *                voiceServer|voiceState { sid, data } | play { sid, playId, track, seek, filter, bitrate, volume }
- *                stop|pause|unpause { sid } | volume { sid, volume } | leave { sid, silent }
+ *                warm { sid, track, filter, bitrate } | stop|pause|unpause { sid } | volume { sid, volume } | leave { sid, silent }
  *   node -> bot: ready { sids[] } | sendPayload { sid, payload } | connState { sid, status, ping }
  *                playStarted { sid, playId, realSource, fallbackUri } | playFailed { sid, playId, error }
  *                playerState { sid, playId, status } | playerError { sid, playId, message }
@@ -22,17 +22,23 @@ const { WebSocketServer } = require('ws');
  */
 const RESUME_GRACE_MS = 15000;
 const STATS_INTERVAL_MS = 10000;
+// A loudness correction that arrives mid-song is eased in rather than jumped to.
+const GAIN_RAMP_MS = 6000;
+const GAIN_STEP_MS = 100;
 
 class VoiceWorker {
     /**
      * @param {object} opts
      * @param {(track, seek, filter, bitrate) => Promise<import('stream').Readable>} opts.openTrackStream
+     *        May set track.gain (linear volume factor), or call track.onGain(gain) later once it is known.
+     * @param {(track, filter, bitrate) => void} [opts.warmTrackStream] opens a stream ahead of its play
      * @param {(req) => boolean} opts.checkAuth
      * @param {object} [opts.voice] @discordjs/voice (injectable for tests)
      * @param {Function} [opts.createResource] (stream, volume) => { resource, stream }
      */
     constructor(opts) {
         this.openTrackStream = opts.openTrackStream;
+        this.warmTrackStream = opts.warmTrackStream || (() => {});
         this.checkAuth = opts.checkAuth;
         this.voice = opts.voice || require('@discordjs/voice');
         this.createResource = opts.createResource || require('../helpers/opusResource').createBufferedResource;
@@ -163,6 +169,9 @@ class VoiceWorker {
             case 'play':
                 this._play(session, msg).catch(err => console.error('[VoiceWorker] Play failed:', err.message));
                 break;
+            case 'warm':
+                this.warmTrackStream(msg.track || {}, msg.filter || 'off', msg.bitrate || '64k');
+                break;
             case 'stop':
                 this._stopCurrent(session);
                 break;
@@ -177,9 +186,7 @@ class VoiceWorker {
                 break;
             case 'volume':
                 session.volume = Number(msg.volume) || 0;
-                if (session.resource && session.resource.volume) {
-                    session.resource.volume.setVolume(Math.max(0, session.volume / 100));
-                }
+                this._applyVolume(session);
                 break;
             case 'leave':
                 this._destroySession(session, Boolean(msg.silent));
@@ -204,6 +211,9 @@ class VoiceWorker {
             methods: null,
             silent: false,
             volume: 100,
+            gain: 1,             // loudness correction of the current track
+            gainTrackId: null,
+            rampTimer: null,
             playId: null,        // newest play request
             activePlayId: null,  // play whose audio is on the player; its natural end is reported
             stream: null,
@@ -283,6 +293,12 @@ class VoiceWorker {
         if (typeof msg.volume === 'number') session.volume = msg.volume;
 
         const track = msg.track || {};
+        const trackId = track.identifier || track.uri || null;
+        track.onGain = (gain) => {
+            if (session.destroyed || session.playId !== playId) return;
+            if (session.activePlayId === playId) this._rampGain(session, gain);
+            else track.gain = gain;
+        };
         let source;
         try {
             source = await this.openTrackStream(track, Number(msg.seek) || 0, msg.filter || 'off', msg.bitrate || '64k');
@@ -301,6 +317,11 @@ class VoiceWorker {
         const { resource, stream } = this.createResource(source, session.volume);
         session.stream = stream;
         session.resource = resource;
+        // Seeking reopens the same track: keep the correction it already has.
+        if (typeof track.gain === 'number') session.gain = track.gain;
+        else if (session.gainTrackId !== trackId) session.gain = 1;
+        session.gainTrackId = trackId;
+        if (session.gain !== 1) this._applyVolume(session);
         session.activePlayId = playId;
         this._send(session, {
             op: 'playStarted',
@@ -311,7 +332,29 @@ class VoiceWorker {
         session.player.play(resource);
     }
 
+    _applyVolume(session) {
+        if (session.resource && session.resource.volume) {
+            session.resource.volume.setVolume(Math.max(0, session.volume / 100) * session.gain);
+        }
+    }
+
+    _rampGain(session, target) {
+        clearInterval(session.rampTimer);
+        const from = session.gain;
+        const steps = GAIN_RAMP_MS / GAIN_STEP_MS;
+        let step = 0;
+        session.rampTimer = setInterval(() => {
+            step++;
+            // Even steps in decibels sound even to the ear.
+            session.gain = step >= steps ? target : from * Math.pow(target / from, step / steps);
+            this._applyVolume(session);
+            if (step >= steps) clearInterval(session.rampTimer);
+        }, GAIN_STEP_MS);
+        if (session.rampTimer.unref) session.rampTimer.unref();
+    }
+
     _stopCurrent(session) {
+        clearInterval(session.rampTimer);
         // Clear first: an idle caused by the bot's own command is not a track ending.
         session.activePlayId = null;
         try { session.player.stop(true); } catch {}

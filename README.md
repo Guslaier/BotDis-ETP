@@ -47,6 +47,10 @@ It features **Hybrid 3.1 Zero-Copy WebmOpus Passthrough** (0% FFmpeg CPU usage o
   - **Admin Console (Port 11902)**: Real-time governance dashboard displaying cluster telemetry, active rooms, stream termination controls, and revenue analytics.
 - **Male DJ Persona**: Refined, polite, and energetic male DJ tone (`ครับ`, `ยินดีรับใช้ครับ`).
 - **Hybrid Lyrics Engine**: Dual-tier lyrics provider querying LRCLIB first, with automatic YouTube Video Description regex fallback for Thai indie and rap releases.
+- **Live Lyrics**: When LRCLIB has timed lyrics for the same recording, the lyrics message follows the song line by line.
+- **Restart Resume**: Rooms are saved to `data/playerSessions.json` and pick up at the same song and position after a bot restart (within 10 minutes).
+- **DJ Role & Vote Skip**: Playback control requires being in the bot's voice channel. `/gdj` optionally limits it to one role; everyone else can vote to skip.
+- **Loudness Normalization**: Audio nodes measure each cached song once and level its volume (`LOUDNESS_NORMALIZE`, `LOUDNESS_TARGET_LUFS`).
 
 ---
 

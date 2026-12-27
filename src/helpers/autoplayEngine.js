@@ -742,6 +742,43 @@ class AutoplayEngine {
         this.reset();
     }
 
+    /** The part of the session worth keeping across a bot restart (plain JSON). */
+    exportSession() {
+        return {
+            playedIds: [...this.playedIds].slice(-150),
+            playedTitles: [...this.playedTitles].slice(-80),
+            recentArtists: [...this.recentArtists],
+            consecutiveAutoplayCount: this.consecutiveAutoplayCount,
+            anchors: this.anchors.map(a => ({
+                identifier: a.identifier, uri: a.uri, title: a.title, author: a.author, duration: a.duration,
+                hop: a.hop, poolMarket: a.poolMarket
+            }))
+        };
+    }
+
+    /** Picks the session back up; currentTrack is the song that resumes, which was already counted. */
+    importSession(state, currentTrack = null) {
+        if (!state) return;
+        this.reset();
+        for (const id of state.playedIds || []) this._addBounded(this.playedIds, id, MAX_PLAYED_IDS);
+        for (const title of state.playedTitles || []) this._addBounded(this.playedTitles, title, MAX_PLAYED_TITLES);
+        this.recentArtists.push(...(state.recentArtists || []));
+        this.consecutiveAutoplayCount = state.consecutiveAutoplayCount || 0;
+        for (const saved of state.anchors || []) {
+            const profile = this._buildTrackProfile(saved, parseTrackIdentity(saved), saved.hop || 0);
+            if (saved.poolMarket !== undefined) profile.poolMarket = saved.poolMarket;
+            this.anchors.push(profile);
+        }
+        if (currentTrack) {
+            this._lastPlay = {
+                key: extractVideoId(currentTrack) || currentTrack.uri || currentTrack.identifier || '',
+                titleKey: '',
+                artist: '',
+                isAutoplay: Boolean(currentTrack.isAutoplay)
+            };
+        }
+    }
+
     extractArtistName(track) {
         return parseTrackIdentity(track).artist;
     }

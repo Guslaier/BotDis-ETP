@@ -1,6 +1,7 @@
 const EventEmitter = require('events');
 const crypto = require('crypto');
 const WebSocket = require('ws');
+const { adapterFor } = require('../helpers/voiceHandover');
 
 /**
  * Bot side of remote voice (see VoiceWorker for the protocol).
@@ -293,7 +294,7 @@ class RemoteVoiceSession {
         this._outbox = [];
 
         // discord.js routes this guild's voice updates for the bot user to these methods.
-        this.adapter = guild.voiceAdapterCreator({
+        this.adapter = adapterFor(guild)({
             onVoiceServerUpdate: (data) => this._send({ op: 'voiceServer', data }),
             onVoiceStateUpdate: (data) => this._send({ op: 'voiceState', data }),
             destroy: () => {
@@ -317,6 +318,12 @@ class RemoteVoiceSession {
             return true;
         }
         return false;
+    }
+
+    /** Best effort: asks the node to start opening a song that is about to be played. */
+    warm({ track, filter = 'off', bitrate = '64k' }) {
+        if (this._ended || !this._joined) return false;
+        return this.link._sendRaw({ op: 'warm', sid: this.sid, track: serializeTrack(track), filter, bitrate });
     }
 
     _linkUp() {

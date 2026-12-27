@@ -1,8 +1,6 @@
 const EventEmitter = require('events');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
-const path = require('path');
-const fs = require('fs');
+const ytDlpUpdater = require('../helpers/ytDlpUpdater');
 const dbManager = require('../database/dbManager');
 
 class SubscriptionManager extends EventEmitter {
@@ -10,7 +8,6 @@ class SubscriptionManager extends EventEmitter {
         super();
         this._initDefaultConfig();
         this._sweepTimer = null;
-        this._lastYtDlpUpdateDay = -1;
     }
 
     _initDefaultConfig() {
@@ -759,35 +756,7 @@ class SubscriptionManager extends EventEmitter {
         }
 
         // 3. Daily 04:00 AM check for yt-dlp -U
-        const date = new Date();
-        const currentHour = date.getHours();
-        const currentDay = date.getDate();
-
-        if (currentHour === 4 && this._lastYtDlpUpdateDay !== currentDay) {
-            this._lastYtDlpUpdateDay = currentDay;
-            this._runYtDlpUpdate();
-        }
-    }
-
-    _runYtDlpUpdate() {
-        const binPath = path.resolve(__dirname, process.platform === 'win32' ? '../../bin/yt-dlp.exe' : '../../bin/yt-dlp');
-        if (!fs.existsSync(binPath)) return;
-
-        try {
-            fs.chmodSync(binPath, 0o755);
-        } catch {}
-
-        console.log('[AutoUpdater] Executing scheduled daily yt-dlp update (04:00 AM)...');
-        execFile(binPath, ['-U'], { timeout: 60000 }, (err, stdout, stderr) => {
-            if (process.platform !== 'win32') {
-                try { fs.chmodSync(binPath, 0o755); } catch {}
-            }
-            if (err) {
-                console.warn('[AutoUpdater] yt-dlp update failed:', err.message);
-            } else {
-                console.log('[AutoUpdater] yt-dlp update output:', (stdout || stderr || '').trim());
-            }
-        });
+        ytDlpUpdater.checkDaily();
     }
 }
 

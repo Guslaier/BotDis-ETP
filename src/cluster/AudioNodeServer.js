@@ -7,7 +7,11 @@ const crypto = require('crypto');
 const cacheManager = require('../CacheManager');
 const proxyManager = require('../helpers/proxyManager');
 const youtubeCircuit = require('../helpers/youtubeCircuit');
+const metadataSearch = require('../helpers/metadataSearch');
+const ytDlpUpdater = require('../helpers/ytDlpUpdater');
+const loudness = require('../helpers/loudness');
 const VoiceWorker = require('./VoiceWorker');
+const WarmStreams = require('./WarmStreams');
 
 // Clear system proxy variables so yt-dlp always uses direct residential internet when no proxy configured
 delete process.env.http_proxy;
@@ -30,6 +34,9 @@ class AudioNodeServer {
         this.server = null;
         this.voiceWorker = null;
         this.lastCpuMeasure = { idle: 0, total: 0, time: Date.now() };
+        this.warmStreams = new WarmStreams({
+            open: (track, filter, bitrate) => cacheManager._spawnPipedStream(track, track.uri, 0, 100, false, null, filter, bitrate)
+        });
     }
 
     _getCpuUsage() {
@@ -141,7 +148,20 @@ class AudioNodeServer {
     }
 
     _capabilities() {
-        return this.voiceWorker ? ['stream', 'voice'] : ['stream'];
+        return this.voiceWorker ? ['stream', 'search', 'voice'] : ['stream', 'search'];
+    }
+
+    /** Downloads a track to the disk cache and measures its loudness. Resolves the volume factor. */
+    async _cacheAndMeasure(track) {
+        await cacheManager.prepareTrack(track, true);
+        return loudness.gainFor(await cacheManager.measureLoudness(track.identifier));
+    }
+
+    _warmTrackStream(track, filter, bitrate) {
+        if (this.isDraining || !track.identifier || cacheManager.isCached(track.identifier)) return;
+        if (this.warmStreams.warm(track, filter, bitrate)) {
+            console.log(`[AudioNode] Opening ahead of play: ${track.title ? `"${track.title}"` : track.identifier}`);
+        }
     }
 
     /**
@@ -155,6 +175,10 @@ class AudioNodeServer {
         if (!track.length && track.duration) track.length = track.duration * 1000;
         const targetPath = cacheManager.getTrackPath(identifier);
         const title = track.title || 'Track';
+        // Bass boost runs its own normalizer, so a correction measured on the original would be wrong.
+        const reportGain = (gain) => {
+            if (filter !== 'bassboost' && typeof track.onGain === 'function') track.onGain(gain);
+        };
 
         if (cacheManager.isCached(identifier)) {
             console.log(`[AudioNode] Disk Cache HIT for "${title}" (Instant 0ms start)`);
@@ -165,16 +189,23 @@ class AudioNodeServer {
             } else {
                 track.realSource = (track.uri && track.uri.includes('soundcloud.com')) ? 'SoundCloud (Direct)' : 'YouTube (Direct)';
             }
+            cacheManager.touch(identifier);
+            if (meta && meta.loudness) {
+                if (filter !== 'bassboost') track.gain = loudness.gainFor(meta.loudness);
+            } else {
+                cacheManager.measureLoudness(identifier).then(m => m && reportGain(loudness.gainFor(m))).catch(() => {});
+            }
             return cacheManager._streamFromDisk(targetPath, seekSeconds, volume, null, filter, bitrate, identifier);
         }
 
-        const spawned = await cacheManager._spawnPipedStream(track, track.uri, seekSeconds, volume, false, null, filter, bitrate);
+        const warmed = seekSeconds === 0 && volume === 100 ? await this.warmStreams.claim(track, filter, bitrate) : null;
+        const spawned = warmed || await cacheManager._spawnPipedStream(track, track.uri, seekSeconds, volume, false, null, filter, bitrate);
         // Delay background caching by 5s so it doesn't fight live stream for initial buffer
         if (seekSeconds === 0) {
             setTimeout(() => {
-                if (!cacheManager.isCached(identifier)) {
-                    cacheManager.prepareTrack(track, true).catch(() => {});
-                }
+                this._cacheAndMeasure(track).then((gain) => {
+                    if (cacheManager.isCached(identifier)) reportGain(gain);
+                }).catch(() => {});
             }, 5000).unref();
         }
         return spawned;
@@ -190,8 +221,35 @@ class AudioNodeServer {
         res.end(payload);
     }
 
+    async _handleSearch(req, res) {
+        let body;
+        try {
+            let raw = '';
+            for await (const chunk of req) {
+                raw += chunk;
+                if (raw.length > 16 * 1024) return this._sendJson(res, 413, { success: false, error: 'Request too large' });
+            }
+            body = JSON.parse(raw);
+        } catch {
+            return this._sendJson(res, 400, { success: false, error: 'Invalid JSON body' });
+        }
+        const { query, isPlaylist } = body || {};
+        if (!metadataSearch.isValidQuery(query)) {
+            return this._sendJson(res, 400, { success: false, error: 'Invalid query' });
+        }
+        // While YouTube refuses this node, answer at once so the bot moves on to its fallback.
+        const isYouTube = /^ytsearch|youtube\.com|youtu\.be/i.test(query);
+        if (isYouTube && youtubeCircuit.isOpen()) {
+            return this._sendJson(res, 200, { success: true, data: null });
+        }
+        const limit = Math.max(1, Math.min(parseInt(body.limit, 10) || 25, 100));
+        const data = await metadataSearch.runLocal(query, Boolean(isPlaylist), limit);
+        return this._sendJson(res, 200, { success: true, data });
+    }
+
     async start() {
         await proxyManager.init();
+        ytDlpUpdater.startDaily();
 
         this.server = http.createServer(async (req, res) => {
             const parsedUrl = url.parse(req.url, true);
@@ -295,15 +353,21 @@ class AudioNodeServer {
 
             // Pre-cache track endpoint: /api/node/precache?uri=...&identifier=...&title=...
             if (pathname === '/api/node/precache' && req.method === 'POST') {
+                // url.parse has already decoded the query; decoding again breaks titles containing "%".
                 const query = parsedUrl.query;
                 const uri = query.uri;
-                const title = query.title ? decodeURIComponent(query.title) : 'Track';
+                const title = query.title || 'Track';
                 const identifier = query.identifier || (uri ? crypto.createHash('md5').update(uri).digest('hex').slice(0, 20) : null);
                 if (uri && identifier && !cacheManager.isCached(identifier)) {
                     console.log(`[AudioNode] Background pre-caching next song: "${title}" (${identifier})`);
-                    cacheManager.prepareTrack({ uri, identifier, title }, true).catch(() => {});
+                    this._cacheAndMeasure({ uri, identifier, title }).catch(() => {});
                 }
                 return this._sendJson(res, 200, { success: true });
+            }
+
+            // Metadata lookup for the bot: POST /api/node/search { query, isPlaylist, limit }
+            if (pathname === '/api/node/search' && req.method === 'POST') {
+                return this._handleSearch(req, res);
             }
 
             // Stream audio endpoint: /api/node/stream?uri=...&seek=0&bitrate=64k&filter=off&volume=100
@@ -328,7 +392,7 @@ class AudioNodeServer {
                 const volume = parseInt(query.volume || '100', 10) || 100;
                 const filter = query.filter || 'off';
                 const bitrate = query.bitrate || '64k';
-                const title = query.title ? decodeURIComponent(query.title) : 'Track';
+                const title = query.title || 'Track';
                 const identifier = query.identifier || crypto.createHash('md5').update(uri).digest('hex').slice(0, 20);
                 const duration = parseInt(query.duration || '0', 10) || 0;
                 const isStream = query.isStream === 'true';
@@ -444,7 +508,8 @@ class AudioNodeServer {
                 openTrackStream: (track, seek, filter, bitrate) => {
                     if (this.isDraining) return Promise.reject(new Error('Node is draining'));
                     return this._openTrackStream(track, seek, filter, bitrate, 100);
-                }
+                },
+                warmTrackStream: (track, filter, bitrate) => this._warmTrackStream(track, filter, bitrate)
             });
             this.voiceWorker.attach(this.server);
         }

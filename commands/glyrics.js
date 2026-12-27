@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
 const lyricsHelper = require('../src/helpers/lyricsHelper');
+const { sendLyrics } = require('../src/helpers/liveLyrics');
 const featureManager = require('../src/helpers/featureManager');
 const i18n = require('../src/helpers/i18nHelper');
 
@@ -39,16 +40,7 @@ module.exports = {
                 return interaction.followUp({ embeds: [embed] });
             }
 
-            let lyrics = data.lyrics;
-            if (lyrics.length > 4000) {
-                lyrics = lyrics.substring(0, 3995) + '...';
-            }
-
-            embed.setTitle(i18n.t(guildId, 'LYRICS_TITLE', { title: data.title || track.title }))
-                 .setDescription(lyrics)
-                 .setFooter({ text: i18n.t(guildId, 'LYRICS_SOURCE', { source: data.source }) });
-
-            return interaction.followUp({ embeds: [embed] });
+            return await sendLyrics(interaction, player, track, data);
 
         } catch (error) {
             console.error('[LyricsCommand] Error:', error.message);

@@ -1,6 +1,8 @@
 const { test, mock, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const EventEmitter = require('events');
 const Player = require('../src/Player');
+const nodeRouter = require('../src/cluster/NodeRouter');
 
 beforeEach(() => {
     mock.method(console, 'log', () => {});
@@ -90,4 +92,79 @@ test('a lost notice from a session this player already left is ignored', () => {
     player._setupLocalVoice = () => { movedHome = true; };
     player._onRemoteVoiceLost({ player: {} }, 'stale');
     assert.equal(movedHome, false);
+});
+
+function fakeConnection(status) {
+    const connection = new EventEmitter();
+    connection.state = { status };
+    connection.destroy = (leave) => { connection.destroyedWith = leave; };
+    return connection;
+}
+
+function fakeAudio() {
+    const audio = new EventEmitter();
+    audio.state = { status: 'idle' };
+    audio.stop = () => { audio.stopped = true; };
+    return audio;
+}
+
+test('voice that fell back to the bot returns to a node between songs, without leaving the channel', () => {
+    const { player } = remotePlayer();
+    const connection = fakeConnection('ready');
+    const audioPlayer = fakeAudio();
+    Object.assign(player, { voiceSession: null, connection, audioPlayer, _voiceFellBack: true, _voiceReturnAt: Date.now() + 60000 });
+    const node = { id: 'n', name: 'n' };
+    mock.method(nodeRouter, 'selectVoiceNode', () => node);
+    const moves = [];
+    player._setupRemoteVoice = function (guild, target) { moves.push(target); this.connection = fakeConnection('ready'); this.audioPlayer = fakeAudio(); };
+
+    player._returnVoiceToNode();
+    assert.equal(moves.length, 0, 'not right after the failure');
+    player._voiceReturnAt = 0;
+    player._returnVoiceToNode();
+    assert.deepEqual(moves, [node]);
+    assert.equal(connection.destroyedWith, false);
+    assert.equal(audioPlayer.stopped, true);
+    player._returnVoiceToNode();
+    assert.equal(moves.length, 1);
+});
+
+test('a node that never connects hands voice to the bot', async () => {
+    const { player } = remotePlayer();
+    const connection = fakeConnection('signalling');
+    let detached = false;
+    Object.assign(player, { connection, voiceSession: { player: {}, detach() { detached = true; } } });
+    const home = fakeConnection('ready');
+    player._setupLocalVoice = function () { this.connection = home; this.audioPlayer = fakeAudio(); };
+    mock.method(globalThis, 'setTimeout', ((real) => (fn, ms, ...a) => real(fn, Math.min(ms, 20), ...a))(setTimeout));
+
+    await player._waitForVoice();
+    assert.equal(player.connection, home);
+    assert.equal(player.voiceSession, null);
+    assert.equal(detached, true);
+    assert.equal(player._voiceFellBack, true);
+});
+
+test('only a song about to be heard is announced to the node', () => {
+    const { player } = remotePlayer();
+    const warmed = [];
+    player.voiceSession.warm = (req) => warmed.push(req.track.uri);
+    player.warmUp({ uri: 'idle' });
+    player.playing = true;
+    player.warmUp({ uri: 'later' });
+    player.warmUp({ uri: 'now' }, true);
+    player.voiceSession = null;
+    player.warmUp({ uri: 'local' }, true);
+    assert.deepEqual(warmed, ['idle', 'now']);
+});
+
+test('a restored song starts where it stopped', async () => {
+    const { player, calls } = remotePlayer();
+    Object.assign(player, { connection: fakeConnection('ready'), _preloadedAutoplayTrack: null, autoplayEngine: { recordTrackPlay() {} } });
+    player.audioPlayer.stop = () => {};
+    player._preCacheNextTrack = () => {};
+    player._scheduleAutoplayPreload = () => {};
+    await player.playTrack({ uri: 'u', title: 'T' }, 61234);
+    assert.equal(calls.playRemote[0].seek, 61);
+    assert.equal(player.position, 61234);
 });

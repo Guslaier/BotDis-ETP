@@ -17,6 +17,10 @@ const ownerHelper = require('./src/helpers/ownerHelper');
 const banManager = require('./src/moderation/banManager');
 const lyricsHelper = require('./src/helpers/lyricsHelper');
 const dbManager = require('./src/database/dbManager');
+const controlGuard = require('./src/helpers/controlGuard');
+const { sendLyrics } = require('./src/helpers/liveLyrics');
+const { SessionStore, restoreAll } = require('./src/helpers/sessionStore');
+const nodeRouter = require('./src/cluster/NodeRouter');
 
 const client = new Client({
     intents: [
@@ -87,6 +91,8 @@ for (const file of commandFiles) {
 
 // สร้าง Audio Engine และ QueueManager
 const kazagumo = new QueueManager(client);
+const sessionStore = new SessionStore();
+let _sessionsRestored = false;
 
 // Event เมื่อกำลังเตรียมโหลดเพลงถัดไป (Debounce 350ms so 2ms cache hits never race/overwrite Now Playing card)
 kazagumo.on("playerPrepare", (player, track) => {
@@ -296,6 +302,19 @@ kazagumo.on("playerEmpty", player => {
 client.on('clientReady', async () => {
     console.log(`✅ Logged in as ${client.user.tag} (GOOLIX Ultra-Light Engine)!`);
 
+    // Bring back the rooms that were playing before the restart. Not awaited: startup carries on meanwhile.
+    if (!_sessionsRestored) {
+        _sessionsRestored = true;
+        nodeRouter.waitForVoiceNode()
+            .then(() => restoreAll(sessionStore, {
+                client,
+                manager: kazagumo,
+                checkSlot: (guildId) => subscriptionManager.checkStreamSlot(guildId, kazagumo, client).allowed
+            }))
+            .catch(err => console.error('[SessionStore] Restore failed:', err.message))
+            .finally(() => sessionStore.start(kazagumo));
+    }
+
     // Try setting Discord bot username to GOOLIX if different
     if (client.user.username !== 'GOOLIX') {
         client.user.setUsername('GOOLIX').catch(err => {
@@ -422,11 +441,12 @@ client.on('interactionCreate', async interaction => {
             player.nowPlayingMessage = interaction.message;
         }
 
-        const voiceChannel = interaction.member?.voice?.channel;
-        if (!voiceChannel || voiceChannel.id !== player.voiceId) {
+        const access = controlGuard.checkButton(interaction, player);
+        if (!access.allowed) {
             return interaction.reply({
-                content: i18n.t(interaction.guildId, 'VOICE_SAME_REQUIRED'),
-                flags: MessageFlags.Ephemeral
+                content: i18n.t(interaction.guildId, access.key, access.vars),
+                allowedMentions: { parse: [] },
+                ...(access.public ? {} : { flags: MessageFlags.Ephemeral })
             });
         }
 
@@ -619,16 +639,7 @@ client.on('interactionCreate', async interaction => {
                         });
                     }
 
-                    let text = data.lyrics;
-                    if (text.length > 4000) text = text.slice(0, 3995) + '...';
-
-                    const embed = new EmbedBuilder()
-                        .setColor('#FF69B4')
-                        .setTitle(i18n.t(guildId, 'LYRICS_TITLE', { title: data.title || track?.title || 'Unknown' }))
-                        .setDescription(text)
-                        .setFooter({ text: i18n.t(guildId, 'LYRICS_SOURCE', { source: data.source }) });
-
-                    return interaction.followUp({ embeds: [embed], flags: MessageFlags.Ephemeral });
+                    return await sendLyrics(interaction, player, track, data, { ephemeral: true });
                 } catch (err) {
                     console.error('[music_lyrics] Error:', err.message);
                     return interaction.followUp({
@@ -876,7 +887,8 @@ client.on('interactionCreate', async interaction => {
             const forcePlaylist = (modalId === 'modal_add_playlist');
             const result = await kazagumo.search(query.trim(), {
                 requester: interaction.user,
-                forcePlaylist
+                forcePlaylist,
+                player
             });
 
             if (!result || !result.tracks || !result.tracks.length) {
@@ -957,6 +969,14 @@ client.on('interactionCreate', async interaction => {
     }
 
     console.log(`[Interaction] /${interaction.commandName} | User: ${interaction.user.tag} (${interaction.user.id}) | Guild: "${interaction.guild?.name || interaction.guildId}"`);
+
+    const access = controlGuard.checkCommand(interaction, kazagumo.players.get(interaction.guildId));
+    if (!access.allowed) {
+        return interaction.reply({
+            embeds: [new EmbedBuilder().setColor('#FF69B4').setDescription(i18n.t(interaction.guildId, access.key, access.vars))],
+            ...(access.public ? {} : { flags: MessageFlags.Ephemeral })
+        }).catch(() => {});
+    }
 
     try {
         await command.run(client, interaction, kazagumo);
@@ -1082,6 +1102,8 @@ function handleGracefulShutdown(signal) {
     if (_shuttingDown) return;
     _shuttingDown = true;
     console.log(`[Shutdown] Received ${signal}. Flushing data stores and closing active voice rooms...`);
+    // Before the players go: this is what the next start resumes from.
+    sessionStore.closeSync(kazagumo);
     try {
         for (const player of kazagumo.players.values()) {
             try { player.destroy(); } catch {}

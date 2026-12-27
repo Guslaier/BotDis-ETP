@@ -124,6 +124,20 @@ class SettingsManager {
         return settings.autoplay;
     }
 
+    getGuildDjRole(guildId) {
+        return this.getGuildSettings(guildId).djRoleId || null;
+    }
+
+    setGuildDjRole(guildId, roleId) {
+        if (!guildId) return null;
+        const settings = this.getGuildSettings(guildId);
+        if (roleId) settings.djRoleId = roleId;
+        else delete settings.djRoleId;
+        this.cache.set(guildId, settings);
+        this._save();
+        return roleId || null;
+    }
+
     getGuildNotifications(guildId) {
         if (!guildId) return true;
         const settings = this.getGuildSettings(guildId);

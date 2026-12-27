@@ -1,55 +1,13 @@
 const EventEmitter = require('events');
-const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Player = require('./Player');
-const proxyManager = require('./helpers/proxyManager');
+const metadataSearch = require('./helpers/metadataSearch');
 const youtubeCircuit = require('./helpers/youtubeCircuit');
 const settingsManager = require('./helpers/settingsManager');
 
-const binPath = path.resolve(__dirname, process.platform === 'win32' ? '../bin/yt-dlp.exe' : '../bin/yt-dlp');
 const cacheDir = path.resolve(__dirname, '../music_cache');
-
-let _binExecutableChecked = false;
-function ensureExecutable(targetPath) {
-    if (_binExecutableChecked) return;
-    _binExecutableChecked = true;
-    if (process.platform !== 'win32' && fs.existsSync(targetPath)) {
-        try { fs.chmodSync(targetPath, 0o755); } catch {}
-    }
-}
-ensureExecutable(binPath);
-
-function slimTrackRawData(d) {
-    if (!d || typeof d !== 'object') return d;
-    if (d._type === 'playlist' && Array.isArray(d.entries)) {
-        return {
-            _type: 'playlist',
-            title: d.title,
-            entries: d.entries.map(slimTrackRawData)
-        };
-    }
-    return {
-        id: d.id,
-        identifier: d.identifier,
-        title: d.title,
-        uploader: d.uploader,
-        channel: d.channel,
-        author: d.author,
-        artist: d.artist,
-        extractor: d.extractor,
-        extractor_key: d.extractor_key,
-        url: d.url,
-        webpage_url: d.webpage_url,
-        uri: d.uri,
-        duration: d.duration,
-        length: d.length,
-        thumbnail: d.thumbnail || (Array.isArray(d.thumbnails) && d.thumbnails.length ? d.thumbnails[d.thumbnails.length - 1].url : null),
-        is_live: d.is_live,
-        live_status: d.live_status
-    };
-}
 
 class Track {
     constructor(data, requester) {
@@ -93,9 +51,6 @@ class QueueManager extends EventEmitter {
         super();
         this.client = client;
         this.players = new Map();
-        this._searchQueue = [];
-        this._activeSearches = 0;
-        this._maxConcurrentSearches = 2; // Limit concurrent yt-dlp child processes to preserve RAM
         this._searchCache = new Map();
         this._inFlightSearches = new Map();
 
@@ -153,7 +108,7 @@ class QueueManager extends EventEmitter {
     }
 
     /**
-     * Executes yt-dlp metadata extraction with LRU cache, in-flight deduplication, and concurrency limiter.
+     * Looks up yt-dlp metadata (on an audio node when possible) with LRU cache and in-flight deduplication.
      */
     _fetchYtDlpJson(query, isPlaylist = false, limit = 25) {
         const itemLimit = Math.max(5, Math.min(limit || 25, 100));
@@ -172,110 +127,23 @@ class QueueManager extends EventEmitter {
             return this._inFlightSearches.get(cacheKey);
         }
 
-        const searchPromise = new Promise((resolve) => {
-            const execute = () => {
-                this._activeSearches++;
-                const args = [
-                    '-J',
-                    '--no-warnings',
-                    '--socket-timeout', '6',
-                    '--js-runtimes', 'node'
-                ];
-
-                const isSearch = query.startsWith('ytsearch') || query.startsWith('scsearch');
-                if (isPlaylist || isSearch) {
-                    args.push('--flat-playlist');
-                    if (isPlaylist) {
-                        args.push('--playlist-items', `1:${itemLimit}`, '--no-playlist-reverse');
-                    }
-                } else {
-                    args.push('--no-playlist');
+        const searchPromise = metadataSearch.lookup(query, isPlaylist, itemLimit).then((data) => {
+            const hasValidContent = data && (data._type === 'playlist' ? (data.entries && data.entries.length > 0) : Boolean(data.id || data.url || data.uri));
+            if (hasValidContent) {
+                if (this._searchCache.size >= 150) {
+                    const oldest = this._searchCache.keys().next().value;
+                    this._searchCache.delete(oldest);
                 }
-
-                const isSoundCloud = query.includes('soundcloud.com') || query.startsWith('scsearch');
-                const cookiesPath = path.resolve(__dirname, '../cookies.txt');
-                const hasCookies = fs.existsSync(cookiesPath);
-                const useIPv6 = process.env.USE_IPV6 === 'true';
-                const activeProxy = (!isSoundCloud && !proxyManager.isVpnActive()) ? proxyManager.getYouTubeProxy() : null;
-
-                if (!isSoundCloud) {
-                    const netArgs = proxyManager.getNetworkArgs();
-                    if (netArgs.length > 0) {
-                        args.push(...netArgs);
-                    } else if (useIPv6) {
-                        args.push('--force-ipv6');
-                    }
-                }
-
-                if (hasCookies && !isSoundCloud) {
-                    args.push('--cookies', cookiesPath);
-                }
-
-                args.push(query);
-
-                const startTime = Date.now();
-                const timeoutMs = isPlaylist ? 25000 : 10000;
-                ensureExecutable(binPath);
-                execFile(binPath, args, { maxBuffer: 16 * 1024 * 1024, timeout: timeoutMs, killSignal: 'SIGKILL', windowsHide: true }, (err, stdout, stderr) => {
-                    this._activeSearches--;
-                    this._processNextSearch();
-
-                    const outputErr = (stderr || '') + (err?.message || '');
-                    if (youtubeCircuit.constructor.isBotBlock(outputErr)) {
-                        youtubeCircuit.recordFailure(outputErr);
-                    }
-
-                    if (err || !stdout) {
-                        if (activeProxy) {
-                            proxyManager.reportFailure(activeProxy, outputErr || err?.message);
-                        } else if (proxyManager.isVpnActive()) {
-                            proxyManager.reportVpnFailure(outputErr || err?.message);
-                        }
-                        return resolve(null);
-                    }
-                    try {
-                        const rawParsed = JSON.parse(stdout);
-                        const slimData = slimTrackRawData(rawParsed);
-                        if (activeProxy) {
-                            proxyManager.reportSuccess(activeProxy, Date.now() - startTime);
-                        }
-                        const hasValidContent = slimData && (slimData._type === 'playlist' ? (slimData.entries && slimData.entries.length > 0) : Boolean(slimData.id || slimData.url || slimData.uri));
-                        if (hasValidContent) {
-                            if (this._searchCache.size >= 150) {
-                                const oldest = this._searchCache.keys().next().value;
-                                this._searchCache.delete(oldest);
-                            }
-                            const ttlMs = isPlaylist ? 10 * 60 * 1000 : 15 * 60 * 1000;
-                            this._searchCache.set(cacheKey, { data: slimData, expiresAt: Date.now() + ttlMs });
-                        }
-                        resolve(slimData);
-                    } catch {
-                        if (activeProxy) {
-                            proxyManager.reportFailure(activeProxy, 'JSON parse error');
-                        }
-                        resolve(null);
-                    }
-                });
-            };
-
-            if (this._activeSearches < this._maxConcurrentSearches) {
-                execute();
-            } else {
-                this._searchQueue.push(execute);
+                const ttlMs = isPlaylist ? 10 * 60 * 1000 : 15 * 60 * 1000;
+                this._searchCache.set(cacheKey, { data, expiresAt: Date.now() + ttlMs });
             }
+            return data;
         }).finally(() => {
             this._inFlightSearches.delete(cacheKey);
         });
 
         this._inFlightSearches.set(cacheKey, searchPromise);
         return searchPromise;
-    }
-
-    _processNextSearch() {
-        if (this._searchQueue.length > 0 && this._activeSearches < this._maxConcurrentSearches) {
-            const next = this._searchQueue.shift();
-            next();
-        }
     }
 
     /**
@@ -355,6 +223,11 @@ class QueueManager extends EventEmitter {
                         tracks: [new Track(oembedData, requester)]
                     };
                 }
+            }
+
+            // The link already names the video: open its audio while the metadata is still loading.
+            if (!wantPlaylist && singleVideoUrl && options.player) {
+                options.player.warmUp({ uri: singleVideoUrl, identifier: ytMatch[1], title: '' }, options.playNow);
             }
 
             let data = await this._fetchYtDlpJson(targetUrl, wantPlaylist, limit);

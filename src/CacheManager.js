@@ -6,6 +6,7 @@ const os = require('os');
 const crypto = require('crypto');
 const proxyManager = require('./helpers/proxyManager');
 const youtubeCircuit = require('./helpers/youtubeCircuit');
+const loudness = require('./helpers/loudness');
 
 class CacheManager {
     constructor() {
@@ -95,6 +96,7 @@ class CacheManager {
         this._spawnQueue = [];
         this._taskIdCounter = 0;
         this.metaCache = new Map();
+        this._loudnessJobs = new Map();
         this._cachedStats = null;
         this._cachedStatsAt = 0;
         this._lastSweepAt = 0;
@@ -306,6 +308,28 @@ class CacheManager {
         } catch {
             return null;
         }
+    }
+
+    /** Marks a cached track as used, so eviction by age removes what nobody plays any more. */
+    touch(identifier) {
+        const now = new Date();
+        fs.promises.utimes(this.getTrackPath(identifier), now, now).catch(() => {});
+    }
+
+    /** Loudness of a cached track, measured once and kept in its metadata. Null when unavailable. */
+    async measureLoudness(identifier) {
+        if (!loudness.isEnabled() || !this.isCached(identifier)) return null;
+        const known = this.getTrackMeta(identifier)?.loudness;
+        if (known) return known;
+
+        const hash = this.getTrackHash(identifier);
+        if (this._loudnessJobs.has(hash)) return this._loudnessJobs.get(hash);
+        const job = loudness.measure(this.ffmpegPath, this.getTrackPath(identifier)).then((measured) => {
+            if (measured) this.saveTrackMeta(identifier, { identifier, ...this.getTrackMeta(identifier), loudness: measured });
+            return measured;
+        }).finally(() => this._loudnessJobs.delete(hash));
+        this._loudnessJobs.set(hash, job);
+        return job;
     }
 
     isCached(identifier) {

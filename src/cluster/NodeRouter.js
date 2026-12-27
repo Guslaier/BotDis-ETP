@@ -290,6 +290,7 @@ class NodeRouter extends EventEmitter {
                         node.queuedSpawns = parsed.queuedSpawns || 0;
                         node.voice = Array.isArray(parsed.capabilities) && parsed.capabilities.includes('voice');
                         node.voiceSessions = parsed.voiceSessions || 0;
+                        node.search = Array.isArray(parsed.capabilities) && parsed.capabilities.includes('search');
                         node.latency = Date.now() - pingStart;
                         node.lastPing = Date.now();
                     } catch (e) {
@@ -529,6 +530,33 @@ class NodeRouter extends EventEmitter {
             .filter(canCarry)
             .sort((a, b) => (a.activeRooms / Math.max(1, a.maxRooms)) - (b.activeRooms / Math.max(1, b.maxRooms)));
         return capable[0] || null;
+    }
+
+    /** An audio node that can run yt-dlp lookups for the bot, or null to run them here. */
+    selectSearchNode() {
+        const now = Date.now();
+        const capable = Array.from(this.nodes.values())
+            .filter(n => n.type === 'remote' && n.search && n.status === 'online' && !(n.searchCooldownUntil > now))
+            .sort((a, b) => (a.latency || 0) - (b.latency || 0));
+        return capable[0] || null;
+    }
+
+    reportSearchFailure(nodeId) {
+        const node = this.nodes.get(nodeId);
+        if (node) node.searchCooldownUntil = Date.now() + 30000;
+    }
+
+    /** At startup every node counts as offline until its first health check; wait for that. */
+    async waitForVoiceNode(timeoutMs = 8000) {
+        const remotes = () => Array.from(this.nodes.values()).filter(n => n.type === 'remote');
+        if (remotes().length === 0) return false;
+        this._pollRemoteNodes();
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+            if (remotes().some(n => n.status === 'online' && n.voice)) return true;
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        return false;
     }
 
     async updateNodeConfig(nodeId, config = {}) {
