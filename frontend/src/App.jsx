@@ -26,6 +26,7 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem('goolix_admin_token') || '');
   const [toasts, setToasts] = useState([]);
   const [publicPage, setPublicPage] = useState(() => resolvePublicPage(window.location.pathname));
+  const [startAtSupport, setStartAtSupport] = useState(false);
 
   // Strict Port-Based Isolation: Port 11902 is strictly Admin. Any other port is strictly Public Donate/AddBot.
   const isAdmin = window.location.port === '11902' || window.location.search.includes('mode=admin');
@@ -52,13 +53,14 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigatePublic = useCallback((nextPage) => {
+  const navigatePublic = useCallback((nextPage, toSupport = false) => {
     const targetPath = nextPage === 'addbot' ? '/addbot' : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
     setPublicPage(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setStartAtSupport(toSupport);
+    if (!toSupport) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const addToast = useCallback((type, title, message) => {
@@ -108,11 +110,17 @@ export default function App() {
               <AddBotView
                 lang={lang}
                 onToast={addToast}
-                onNavigateDonate={() => navigatePublic('donate')}
+                onNavigateDonate={() => navigatePublic('donate', true)}
               />
             ) : (
               /* Public Portal: Supporter & VIP Soundstage Pass */
-              <TopupView lang={lang} onToast={addToast} />
+              <TopupView
+                lang={lang}
+                onToast={addToast}
+                onNavigateAddBot={() => navigatePublic('addbot')}
+                startAtSupport={startAtSupport}
+                onSupportShown={() => setStartAtSupport(false)}
+              />
             )
           ) : token ? (
             /* Admin Dedicated Portal: Master Cluster Console */
@@ -132,11 +140,11 @@ export default function App() {
         </Suspense>
       </main>
 
-      <footer style={{
+      <footer className="site-footer" style={{
         textAlign: 'center',
         padding: '28px 16px',
         borderTop: '1px solid var(--border-subtle)',
-        fontSize: 12,
+        fontSize: isAdmin ? 12 : undefined,
         color: 'var(--text-dim)',
         marginTop: 'auto',
         background: 'rgba(5, 7, 11, 0.4)',

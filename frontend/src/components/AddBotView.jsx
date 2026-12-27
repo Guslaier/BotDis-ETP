@@ -18,7 +18,7 @@ const DEFAULT_INVITE_URL = `https://discord.com/oauth2/authorize?client_id=${DEF
 
 const QUICK_COMMANDS = [
   { cmd: '/gplay', th: 'เปิดเพลงจาก YouTube, SoundCloud หรือพิมพ์ชื่อเพลง', en: 'Play songs from YouTube, SoundCloud, or keyword search' },
-  { cmd: '/gautoplay', th: 'เปิดระบบเล่นเพลงต่อเนื่องอัตโนมัติแบบคุมธีม', en: 'Toggle theme-anchored continuous radio autoplay' },
+  { cmd: '/gautoplay', plus: true, th: 'เปิดระบบเล่นเพลงต่อเนื่องอัตโนมัติแบบคุมธีม', en: 'Toggle theme-anchored continuous radio autoplay' },
   { cmd: '/gplaylist', th: 'นำเข้าเพลย์ลิสต์เข้าคิวได้ในคำสั่งเดียว', en: 'Import a full playlist directly into the queue' },
   { cmd: '/gqueue', th: 'ดูรายการเพลงในคิวและลำดับเพลงถัดไป', en: 'View the current music queue and upcoming tracks' },
   { cmd: '/gfav', th: 'บันทึกและเปิดเพลงโปรดส่วนตัวของคุณ', en: 'Save and replay your personal favorite tracks' },
@@ -53,6 +53,7 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
   });
   const [inviteUrl, setInviteUrl] = useState(DEFAULT_INVITE_URL);
   const [copiedTarget, setCopiedTarget] = useState('');
+  const [price, setPrice] = useState(29);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +71,13 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
         if (data.inviteUrl) {
           setInviteUrl(data.inviteUrl);
         }
+      })
+      .catch(() => {});
+
+    fetch('/api/public/campaign/active')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.config?.price30Days) setPrice(data.config.price30Days);
       })
       .catch(() => {});
 
@@ -110,7 +118,7 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
   const isTh = lang === 'th';
 
   return (
-    <div className="addbot-shell fade-in">
+    <div className="portal-page addbot-shell fade-in">
       <div className="addbot-grid">
         <section className="glass-panel deck-panel-highlight addbot-hero">
           <div className="addbot-identity">
@@ -143,26 +151,42 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
             </div>
           </div>
 
-          <h1 id="addbot-heading" tabIndex={-1} className="addbot-title">
-            {isTh ? 'เพิ่ม GOOLIX เข้าเซิร์ฟเวอร์ Discord ของคุณ' : 'Add GOOLIX to your Discord server'}
-          </h1>
+          <div className="addbot-intro">
+            <h1 id="addbot-heading" tabIndex={-1} className="addbot-title">
+              {isTh ? 'เพิ่ม GOOLIX เข้าเซิร์ฟเวอร์ Discord ของคุณ' : 'Add GOOLIX to your Discord server'}
+            </h1>
 
-          <p className="addbot-lead">
-            {isTh
-              ? 'เชิญเข้าห้องได้ทันทีผ่านลิงก์ทางการของ Discord รองรับ Slash Commands ครบชุด ไม่ต้องตั้งค่าเพิ่ม เริ่มเปิดเพลงด้วยคำสั่ง /gplay ได้เลย'
-              : 'Authorize once through Discord official OAuth2. Slash commands register automatically so your voice channel can start playing with /gplay right away.'}
-          </p>
+            <p className="addbot-lead">
+              {isTh
+                ? 'เชิญเข้าห้องได้ทันทีผ่านลิงก์ทางการของ Discord รองรับ Slash Commands ครบชุด ไม่ต้องตั้งค่าเพิ่ม เริ่มเปิดเพลงด้วยคำสั่ง /gplay ได้เลย'
+                : 'Authorize once through Discord official OAuth2. Slash commands register automatically so your voice channel can start playing with /gplay right away.'}
+            </p>
+          </div>
 
           <div className="addbot-cta-row">
             <a
               href={inviteUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn addbot-cta-discord"
+              className="btn btn-discord btn-lg"
             >
-              <IconBrandDiscord size={19} stroke={1.9} aria-hidden="true" />
-              <span>{isTh ? 'เพิ่มบอทเข้า Discord' : 'Add to Discord'}</span>
+              <IconBrandDiscord size={20} stroke={1.9} aria-hidden="true" />
+              <span>{isTh ? 'เพิ่มบอทเข้า Discord' : 'Add Bot to Discord'}</span>
               <IconExternalLink size={15} stroke={1.8} aria-hidden="true" />
+            </a>
+
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onNavigateDonate && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+                  e.preventDefault();
+                  onNavigateDonate();
+                }
+              }}
+              className="btn btn-primary btn-lg"
+            >
+              <IconSparkles size={16} stroke={1.8} aria-hidden="true" />
+              <span>{isTh ? `สนับสนุนเซิร์ฟเวอร์ ${price} บาท/30 วัน` : `Support your server ${price} THB / 30 days`}</span>
             </a>
 
             <button
@@ -184,25 +208,11 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
                   : (isTh ? 'คัดลอกลิงก์เชิญ' : 'Copy invite link')}
               </span>
             </button>
-
-            <a
-              href="/"
-              onClick={(e) => {
-                if (onNavigateDonate) {
-                  e.preventDefault();
-                  onNavigateDonate();
-                }
-              }}
-              className="btn btn-primary"
-            >
-              <IconSparkles size={16} stroke={1.8} aria-hidden="true" />
-              <span>{isTh ? 'สนับสนุนเซิร์ฟเวอร์' : 'Support server'}</span>
-            </a>
           </div>
 
           <div className="addbot-stats" aria-label={isTh ? 'สถิติบอทปัจจุบัน' : 'Live bot status'}>
             <div className="addbot-stat">
-              <IconServer size={16} stroke={1.75} className="addbot-stat-icon" aria-hidden="true" />
+              <IconServer size={20} stroke={1.8} className="addbot-stat-icon" aria-hidden="true" />
               <div>
                 <div className="addbot-stat-value">
                   {botInfo.guildCount !== null ? botInfo.guildCount.toLocaleString() : '—'}
@@ -214,7 +224,7 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
             </div>
 
             <div className="addbot-stat">
-              <IconTerminal2 size={16} stroke={1.75} className="addbot-stat-icon" aria-hidden="true" />
+              <IconTerminal2 size={20} stroke={1.8} className="addbot-stat-icon" aria-hidden="true" />
               <div>
                 <div className="addbot-stat-value">{botInfo.commandCount}</div>
                 <div className="addbot-stat-label">
@@ -224,7 +234,7 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
             </div>
 
             <div className="addbot-stat">
-              <IconHeadphones size={16} stroke={1.75} className="addbot-stat-icon" aria-hidden="true" />
+              <IconHeadphones size={20} stroke={1.8} className="addbot-stat-icon" aria-hidden="true" />
               <div>
                 <div className="addbot-stat-value">
                   {botInfo.activeStreams !== null ? botInfo.activeStreams : '0'}
@@ -277,7 +287,10 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
               {QUICK_COMMANDS.map((item) => (
                 <li key={item.cmd} className="addbot-command-item">
                   <code className="addbot-cmd-pill">{item.cmd}</code>
-                  <span className="addbot-cmd-desc">{isTh ? item.th : item.en}</span>
+                  <span className="addbot-cmd-desc">
+                    {isTh ? item.th : item.en}
+                    {item.plus && <span className="plus-tag">Supporter</span>}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -294,7 +307,7 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
             </h2>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn"
               onClick={() => handleCopy(
                 pageShareUrl,
                 'page',
@@ -315,7 +328,7 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
               href={inviteUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-sm"
+              className="btn"
             >
               <span>{isTh ? 'เปิดลิงก์' : 'Open'}</span>
               <IconExternalLink size={13} stroke={1.8} aria-hidden="true" />

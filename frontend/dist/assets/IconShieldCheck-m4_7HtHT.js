@@ -1,4 +1,4 @@
-import{c as a}from"./index-Diiuq7Z_.js";/**
+import{c as a}from"./index-DgyeujVs.js";/**
  * @license @tabler/icons-react v3.51.0 - MIT
  *
  * This source code is licensed under the MIT license.
@@ -23,4 +23,4 @@ import{c as a}from"./index-Diiuq7Z_.js";/**
  *
  * This source code is licensed under the MIT license.
  * See the LICENSE file in the root directory of this source tree.
- */const t=[["path",{d:"M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06",key:"svg-0"}],["path",{d:"M15 19l2 2l4 -4",key:"svg-1"}]],i=a("outline","shield-check","ShieldCheck",t);export{k as I,v as a,i as b,d as c,h as d};
+ */const t=[["path",{d:"M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06",key:"svg-0"}],["path",{d:"M15 19l2 2l4 -4",key:"svg-1"}]],i=a("outline","shield-check","ShieldCheck",t);export{v as I,k as a,h as b,i as c,d};

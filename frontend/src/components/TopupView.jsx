@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
+import { PLAN_LIMITS } from '../planLimits';
 import { 
   IconSparkles, IconCircleCheck, IconAlertCircle, IconGift, IconServer, IconShieldCheck, 
   IconClock, IconArrowRight, IconCopy, IconBolt, IconMusic, IconAward,
   IconFileText, IconX, IconCheck, IconHeadphones, IconLock,
   IconBulb, IconUsers, IconFlame, IconHelp, IconSearch, IconChevronDown, IconChevronUp,
-  IconQrcode, IconUpload, IconReceipt2, IconClipboard, IconExternalLink
+  IconQrcode, IconUpload, IconReceipt2, IconClipboard, IconExternalLink, IconBrandDiscord
 } from '@tabler/icons-react';
 
 function IconTrueMoneyVoucher({ size = 20, style = {}, className = '', ...props }) {
@@ -29,7 +30,7 @@ function IconTrueMoneyVoucher({ size = 20, style = {}, className = '', ...props 
   );
 }
 
-export default function TopupView({ lang, onToast }) {
+export default function TopupView({ lang, onToast, onNavigateAddBot, startAtSupport = false, onSupportShown }) {
   const [guildId, setGuildId] = useState('');
   const [userId, setUserId] = useState('');
   const [guildData, setGuildData] = useState(null);
@@ -368,9 +369,64 @@ export default function TopupView({ lang, onToast }) {
   };
 
   const priceRate = guildData?.config?.price30Days ?? publicConfig?.price30Days ?? 29;
+  const priceLabel = lang === 'th' ? `${priceRate} บาท/30 วัน` : `${priceRate} THB / 30 days`;
+
+  // Scrolls to a step card. Its field takes focus only with a mouse, so phones don't open the keyboard mid-scroll.
+  const goToStep = (step) => {
+    const card = document.getElementById(`step-${step}`);
+    if (!card) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const field = window.matchMedia('(pointer: fine)').matches && card.querySelector('input:not(:disabled)');
+    card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    (field || card).focus({ preventScroll: true });
+  };
+
+  const isPlainClick = (e) => e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+  const stepLink = (step) => ({
+    href: `#step-${step}`,
+    onClick: (e) => {
+      if (!isPlainClick(e)) return;
+      e.preventDefault();
+      goToStep(step);
+    }
+  });
+
+  // Supporting needs a checked server first, so the main button goes to whichever step is next.
+  const nextStep = guildData?.guild ? 'support' : 'guild';
+
+  useEffect(() => {
+    if (!startAtSupport) return;
+    goToStep(nextStep);
+    onSupportShown?.();
+  }, [startAtSupport]);
+
+  const { free, supporter } = PLAN_LIMITS;
+  const isTh = lang === 'th';
+  const songs = (n) => (isTh ? `${n} เพลง` : `${n} songs`);
+  const perks = [
+    { icon: IconMusic, label: isTh ? 'คิวเพลงสูงสุด' : 'Queue size', value: songs(supporter.queue) },
+    { icon: IconHeadphones, label: isTh ? 'คุณภาพเสียง' : 'Audio quality', value: `${supporter.kbps} kbps HQ` },
+    { icon: IconClock, label: isTh ? 'เพลงและคลิปยาว' : 'Long tracks', value: isTh ? `เกิน ${free.songMinutes} นาทีได้` : `Over ${free.songMinutes} min` },
+    { icon: IconSparkles, label: 'Smart Autoplay', value: isTh ? 'เล่นต่อให้เอง' : 'Keeps playing' },
+    { icon: IconBolt, label: 'Priority Slot', value: isTh ? 'มีช่องสำรอง' : 'Reserved slots' }
+  ];
+  const steps = [
+    { id: 'guild', done: Boolean(guildData?.guild), title: isTh ? 'กรอก Guild ID' : 'Enter your Guild ID', hint: isTh ? 'เช็คว่าบอทอยู่ในเซิร์ฟเวอร์แล้ว' : 'Checks that the bot is in your server' },
+    { id: 'compare', title: isTh ? 'เปรียบเทียบสิทธิ์' : 'Compare plans', hint: isTh ? 'ทั่วไปกับ Supporter ต่างกันตรงไหน' : 'Standard and Supporter side by side' },
+    { id: 'support', title: isTh ? 'สนับสนุน' : 'Support', hint: isTh ? `${priceLabel} เปิดสิทธิ์ให้อัตโนมัติ` : `${priceLabel}, unlocks automatically` }
+  ];
+  const planRows = [
+    { label: isTh ? 'คิวเพลงสูงสุด' : 'Queue size', free: songs(free.queue), plus: songs(supporter.queue) },
+    { label: isTh ? 'คุณภาพเสียง' : 'Audio quality', free: `${free.kbps} kbps`, plus: `${supporter.kbps} kbps HQ` },
+    { label: isTh ? 'ความยาวต่อเพลง' : 'Track length', free: isTh ? `ไม่เกิน ${free.songMinutes} นาที` : `Up to ${free.songMinutes} min`, plus: isTh ? `เกิน ${free.songMinutes} นาทีได้` : `Over ${free.songMinutes} min` },
+    { label: isTh ? 'เพลย์ลิสต์ต่อครั้ง' : 'Per playlist', free: songs(free.playlist), plus: songs(supporter.playlist) },
+    { label: isTh ? 'ช่องเล่นเพลง' : 'Stream slot', free: isTh ? 'ใช้ร่วมกัน เต็มต้องรอ' : 'Shared, may wait', plus: isTh ? 'Priority มีช่องสำรอง' : 'Priority, reserved' },
+    { label: 'Smart Autoplay', free: isTh ? 'ไม่มี' : 'No', plus: isTh ? 'เล่นต่อให้เอง' : 'Included' },
+    { label: isTh ? 'เปิดตรงจากลิงก์ (ตรงปก)' : 'Exact track from link', free: isTh ? 'ได้' : 'Yes', plus: isTh ? 'ได้' : 'Yes' }
+  ];
 
   return (
-    <div style={{ maxWidth: 1080, margin: '24px auto', padding: '0 18px' }} className="fade-in">
+    <div className="portal-page fade-in">
       
       {/* --- DYNAMIC LAUNCH CAMPAIGN ANNOUNCEMENT BANNER --- */}
       {activeCampaign && (
@@ -407,7 +463,7 @@ export default function TopupView({ lang, onToast }) {
               background: 'rgba(0, 255, 136, 0.18)',
               border: '1px solid #34D399',
               color: '#34D399',
-              fontSize: 12,
+              fontSize: 15,
               fontWeight: 800,
               letterSpacing: '0.04em',
               textTransform: 'uppercase'
@@ -425,7 +481,7 @@ export default function TopupView({ lang, onToast }) {
                 background: 'rgba(251, 191, 36, 0.12)',
                 border: '1px solid rgba(251, 191, 36, 0.4)',
                 color: '#FBBF24',
-                fontSize: 12,
+                fontSize: 15,
                 fontWeight: 700
               }}>
                 <IconClock size={14} />
@@ -476,7 +532,7 @@ export default function TopupView({ lang, onToast }) {
                     borderRadius: 12,
                     background: 'rgba(0, 0, 0, 0.35)',
                     border: '1px solid rgba(255, 255, 255, 0.06)',
-                    fontSize: 12.5,
+                    fontSize: 15,
                     lineHeight: 1.55,
                     color: '#E2E8F0'
                   }}
@@ -484,7 +540,7 @@ export default function TopupView({ lang, onToast }) {
                   <div style={{ color: '#34D399', fontWeight: 700, marginBottom: 4 }}>
                     • {point.split(':')[0]}
                   </div>
-                  <div style={{ color: '#94A3B8', fontSize: 12 }}>
+                  <div style={{ color: '#94A3B8', fontSize: 15 }}>
                     {point.includes(':') ? point.split(':').slice(1).join(':').trim() : point}
                   </div>
                 </div>
@@ -494,72 +550,18 @@ export default function TopupView({ lang, onToast }) {
         </div>
       )}
 
-      {/* 1. HERO SOUNDSTAGE HEADER */}
-      <section style={{
-        textAlign: 'center',
-        padding: '8rem 20px',
-        position: 'relative',
-        overflow: 'hidden',
-        marginBottom: 8
-      }}>
-        {/* Ambient Studio Audio Frequency Waveform Background */}
-        <div style={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: 'min(760px, 96vw)',
-          height: 150,
-          pointerEvents: 'none',
-          opacity: 0.12,
-          zIndex: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 5
-        }}>
+      {/* 1. HERO: what it is, what the server gets, and the two ways in */}
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-wave" aria-hidden="true">
           {[22, 38, 28, 54, 42, 70, 48, 34, 65, 84, 58, 92, 68, 80, 46, 62, 38, 74, 44, 58, 30, 46, 24].map((h, i) => (
-            <div
-              key={i}
-              style={{
-                flex: 1,
-                height: `${h}%`,
-                borderRadius: 2,
-                background: 'linear-gradient(180deg, #34D399 0%, rgba(0, 229, 255, 0.4) 60%, transparent 100%)'
-              }}
-            />
+            <span key={i} style={{ height: `${h}%` }} />
           ))}
         </div>
 
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 7,
-            padding: '5px 16px',
-            borderRadius: 999,
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1px solid rgba(16, 185, 129, 0.45)',
-            color: '#34D399',
-            fontSize: 12,
-            fontWeight: 800,
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-            marginBottom: 16,
-            boxShadow: 'none'
-          }}>
-            <span>{lang === 'th' ? '✦ GOOLIX SUPPORTER PERKS' : '✦ GOOLIX SUPPORTER PERKS'}</span>
-          </div>
-
-          <h1 style={{
-            fontSize: 'clamp(2rem, 4.5vw, 3.2rem)',
-            fontWeight: 800,
-            letterSpacing: '-0.03em',
-            lineHeight: 1.15,
-            color: '#FFFFFF',
-            margin: '0 0 12px 0'
-          }}>
-            {lang === 'th' ? (
+        <div className="hero-copy">
+          <p className="hero-badge">✦ GOOLIX SUPPORTER PERKS</p>
+          <h1 id="hero-title">
+            {isTh ? (
               <>
                 เปิดเพลงลื่นไหล ไม่มีสะดุดกลางคัน<br />
                 และขยายคอมมูของเราให้เติบโต
@@ -571,60 +573,48 @@ export default function TopupView({ lang, onToast }) {
               </>
             )}
           </h1>
-
-          <p style={{
-            maxWidth: 680,
-            margin: '0 auto 18px',
-            color: '#F1F5F9',
-            fontSize: 'clamp(14px, 2vw, 15.5px)',
-            fontWeight: 500,
-            lineHeight: 1.65,
-            letterSpacing: '-0.01em'
-          }}>
-            {lang === 'th'
-              ? 'เพลิดเพลินกับเสียงคุณภาพสูงและช่องสตรีมพิเศษที่ไม่ต้องรอคิว ฟังต่อเนื่องยาวนานไม่มีเงียบด้วยระบบรันเพลงอัตโนมัติ เพียงร่วมสนับสนุนค่าบริการเซิร์ฟเวอร์'
-              : 'Enjoy high-quality audio and a priority stream slot with no waiting, plus automatic playback that keeps the music going. Simply support the server running costs.'}
+          <p className="hero-lead">
+            {isTh
+              ? 'เพลิดเพลินกับเสียงคุณภาพสูงและช่องสตรีมพิเศษที่ไม่ต้องรอคิวกับห้องทั่วไป ฟังต่อเนื่องยาวนานด้วยระบบรันเพลงอัตโนมัติ เพียงร่วมสนับสนุนค่าบริการเซิร์ฟเวอร์'
+              : 'Enjoy high-quality audio and priority stream slots kept apart from the free ones, plus automatic playback that keeps the music going. Simply support the server running costs.'}
           </p>
 
-          {/* Understated Feature Strip */}
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 12,
-            flexWrap: 'wrap',
-            fontSize: 12,
-            color: '#E2E8F0',
-            padding: '7px 20px',
-            borderRadius: 999,
-            background: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.12)'
-          }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconHeadphones size={13} stroke={2} style={{ color: '#34D399' }} />
-              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>96 kbps HQ</span>
-            </div>
-            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconBolt size={13} stroke={2} style={{ color: '#34D399' }} />
-              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Priority Fast Slot</span>
-            </div>
-            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconClock size={13} stroke={2} style={{ color: '#34D399' }} />
-              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Extended Playback</span>
-            </div>
-            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconMusic size={13} stroke={2} style={{ color: '#34D399' }} />
-              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>50-Track Queue</span>
-            </div>
-            <span style={{ color: 'rgba(255, 255, 255, 0.25)' }}>•</span>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <IconSparkles size={13} stroke={2} style={{ color: '#34D399' }} />
-              <span style={{ fontWeight: 600, color: '#FFFFFF' }}>Smart Autoplay</span>
-            </div>
+          <div className="hero-cta">
+            <a {...stepLink(nextStep)} className="btn btn-primary btn-lg">
+              <IconSparkles size={19} stroke={2} aria-hidden="true" />
+              <span>{isTh ? 'สนับสนุนเซิร์ฟเวอร์' : 'Support your server'} {priceLabel}</span>
+            </a>
+            <a
+              href="/addbot"
+              onClick={(e) => {
+                if (!onNavigateAddBot || !isPlainClick(e)) return;
+                e.preventDefault();
+                onNavigateAddBot();
+              }}
+              className="btn btn-discord btn-lg"
+            >
+              <IconBrandDiscord size={20} stroke={1.9} aria-hidden="true" />
+              <span>{isTh ? 'เพิ่มบอท' : 'Add Bot'}</span>
+            </a>
           </div>
+          <p className="hero-note">
+            {isTh
+              ? 'เซิร์ฟเวอร์ที่ยังไม่มี GOOLIX ให้เพิ่มบอทก่อน แล้วค่อยกลับมาสนับสนุน'
+              : 'No GOOLIX in your server yet? Add the bot first, then come back to support.'}
+          </p>
+        </div>
+
+        <div className="hero-perks">
+          <h2>{isTh ? 'ทุกคนในเซิร์ฟเวอร์ได้ใช้ร่วมกัน' : 'What the whole server gets'}</h2>
+          <ul>
+            {perks.map(({ icon: Icon, label, value }) => (
+              <li key={label}>
+                <Icon size={20} stroke={1.8} aria-hidden="true" />
+                <span>{label}</span>
+                <strong>{value}</strong>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -656,15 +646,15 @@ export default function TopupView({ lang, onToast }) {
               <IconGift size={20} stroke={1.8} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontWeight: 800, fontSize: 14.5, color: '#FFF' }}>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 10px' }}>
+                <span style={{ fontWeight: 800, fontSize: 16, color: '#FFF' }}>
                   {guildData.campaign.name}
                 </span>
-                <span className="slime-badge" style={{ fontSize: 10, padding: '2px 8px' }}>
+                <span className="slime-badge" style={{ fontSize: 13, padding: '2px 8px' }}>
                   FREE {guildData.campaign.days || 30} DAYS
                 </span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>
+              <div style={{ fontSize: 15, color: 'var(--text-sub)', marginTop: 2 }}>
                 {lang === 'th' ? 'สิทธิ์เปิดตัวเซิร์ฟเวอร์ เหลือเพียง' : 'Launch Drop remaining:'}{' '}
                 <strong style={{ color: '#34D399' }}>{guildData.campaign.remaining}</strong> / {guildData.campaign.maxClaims} {lang === 'th' ? 'สิทธิ์' : 'claims'}
                 {guildData.campaign.expiresAt && (
@@ -682,488 +672,194 @@ export default function TopupView({ lang, onToast }) {
               placeholder={lang === 'th' ? 'กรอกรหัสแคมเปญ...' : 'Promo code...'}
               value={promoCode}
               onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-              style={{ width: 140, padding: '8px 12px', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+              aria-label={lang === 'th' ? 'รหัสแคมเปญ' : 'Promo code'}
+              style={{ width: 170 }}
             />
-            <button type="submit" disabled={submittingPromo} className="btn btn-sm btn-primary">
+            <button type="submit" disabled={submittingPromo} className="btn btn-primary">
               {submittingPromo ? '...' : (lang === 'th' ? 'รับสิทธิ์' : 'Claim')}
             </button>
           </form>
         </div>
       )}
 
-      {/* 3. MAIN WORKFLOW: 2-COLUMN COMMAND LAYOUT */}
-      <div className="donate-grid-layout" style={{ marginBottom: 26 }}>
-        
-        {/* LEFT COLUMN: TARGET GUILD (STEP 1) + BENEFIT COMPARISON */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          
-          {/* CARD 1: TARGET GUILD (STEP 01) */}
-          <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div className="terminal-badge">1</div>
-                <h2 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0, letterSpacing: '-0.01em' }}>
-                  {lang === 'th' ? 'เซิร์ฟเวอร์เป้าหมาย' : 'Target Guild'}
-                </h2>
-              </div>
-              <span style={{
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: '#34D399',
-                padding: '2px 8px',
-                borderRadius: 6,
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                background: 'rgba(16, 185, 129, 0.14)',
-                letterSpacing: '0.02em'
-              }}>
-                Step 01
+      {/* 3. THREE STEPS: Guild ID, compare, support */}
+      <ol className="flow" aria-label={isTh ? 'ขั้นตอนการสนับสนุน' : 'How to support'}>
+        {steps.map((step, i) => (
+          <li key={step.id} className={step.done ? 'is-done' : undefined}>
+            <a {...stepLink(step.id)}>
+              <span className="terminal-badge">{step.done ? <IconCheck size={18} stroke={2.6} aria-label={isTh ? 'เสร็จแล้ว' : 'Done'} /> : i + 1}</span>
+              <span>
+                <strong>{step.title}</strong>
+                <small>{step.hint}</small>
               </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      <div className="steps-layout">
+        <div className="steps-column">
+
+          {/* STEP 1: TARGET GUILD */}
+          <section id="step-guild" tabIndex={-1} className="glass-panel step-card" aria-labelledby="step-guild-title">
+            <div className="step-head">
+              <span className="terminal-badge" aria-hidden="true">1</span>
+              <div>
+                <h2 id="step-guild-title">{isTh ? 'กรอก Guild ID ของเซิร์ฟเวอร์' : 'Enter your Guild ID'}</h2>
+                <p>{isTh ? 'ระบบจะเช็คว่าบอทอยู่ในเซิร์ฟเวอร์นี้และมีสถานะอะไร' : 'We check that the bot is in this server and what status it has'}</p>
+              </div>
             </div>
 
-            <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px 0' }}>
-              {lang === 'th' ? 'กรอก Discord Guild ID (Server ID) เพื่อตรวจสอบสถานะบอท' : 'Enter Discord Guild ID to verify connection status'}
-            </p>
-
-            {/* Guild ID Input Form */}
-            <form onSubmit={(e) => { e.preventDefault(); verifyGuild(); }} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              <input
-                type="text"
-                placeholder={lang === 'th' ? 'เช่น 809106810929807361' : 'e.g. 809106810929807361'}
-                value={guildId}
-                onChange={(e) => {
-                  setGuildId(e.target.value.trim());
-                  if (guildError) setGuildError(null);
-                }}
-                style={{
-                  flex: 1,
-                  padding: '10px 14px',
-                  borderRadius: 10,
-                  background: 'rgba(5, 7, 12, 0.75)',
-                  border: '1px solid ' + (guildError ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-light)'),
-                  color: '#FFFFFF',
-                  fontSize: 13,
-                  fontFamily: 'var(--font-mono)',
-                  letterSpacing: '0.03em'
-                }}
-              />
-              <button
-                type="submit"
-                disabled={loadingGuild}
-                style={{
-                  padding: '0 18px',
-                  borderRadius: 10,
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.16)',
-                  color: '#FFFFFF',
-                  fontWeight: 600,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  whiteSpace: 'nowrap',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <IconSearch size={14} />
-                <span>{loadingGuild ? '...' : (lang === 'th' ? 'ค้นหา' : 'Search')}</span>
-              </button>
+            <form onSubmit={(e) => { e.preventDefault(); verifyGuild(); }}>
+              <label className="field-label" htmlFor="guild-id">Discord Guild ID (Server ID)</label>
+              <div className="field-row">
+                <input
+                  id="guild-id"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className={`mono${guildError ? ' field-invalid' : ''}`}
+                  placeholder={isTh ? 'เช่น 809106810929807361' : 'e.g. 809106810929807361'}
+                  value={guildId}
+                  aria-invalid={Boolean(guildError)}
+                  aria-describedby="guild-result"
+                  onChange={(e) => {
+                    setGuildId(e.target.value.trim());
+                    if (guildError) setGuildError(null);
+                  }}
+                />
+                <button type="submit" disabled={loadingGuild} className="btn">
+                  <IconSearch size={17} aria-hidden="true" />
+                  <span>{loadingGuild ? (isTh ? 'กำลังค้นหา' : 'Searching') : (isTh ? 'ค้นหา' : 'Search')}</span>
+                </button>
+              </div>
             </form>
 
-            {/* Verified Guild Status Plate or Error State */}
-            {guildData?.guild ? (
-              <div style={{
-                background: 'rgba(5, 7, 12, 0.85)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: 14,
-                padding: '16px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12
-              }}>
-                {/* Guild Header */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  {guildData.guild.icon ? (
-                    <img
-                      src={guildData.guild.icon}
-                      alt=""
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 12,
-                        objectFit: 'cover',
-                        border: '1px solid rgba(255, 255, 255, 0.12)'
-                      }}
-                    />
-                  ) : (
-                    <div style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 12,
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
-                      color: '#34D399',
-                      fontWeight: 800,
-                      fontSize: 17,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      {guildData.guild.name ? guildData.guild.name.substring(0, 2).toUpperCase() : 'BN'}
-                    </div>
-                  )}
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{
-                        fontWeight: 800,
-                        fontSize: 15,
-                        color: '#FFFFFF',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}>
-                        {guildData.guild.name}
-                      </span>
-                      <IconCircleCheck size={16} style={{ color: '#34D399', flexShrink: 0 }} />
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-dim)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span>ID: {guildData.guild.id}</span>
-                      <span>•</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <IconUsers size={13} />
-                        {guildData.guild.memberCount || 0} {lang === 'th' ? 'สมาชิก' : 'members'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+            <details className="guild-help">
+              <summary>
+                <IconHelp size={17} aria-hidden="true" />
+                <span>{isTh ? 'หา Guild ID ได้ที่ไหน' : 'Where do I find the Guild ID?'}</span>
+              </summary>
+              <ol>
+                <li>{isTh ? 'ใน Discord เปิด User Settings > Advanced แล้วเปิด Developer Mode' : 'In Discord, open User Settings > Advanced and turn on Developer Mode'}</li>
+                <li>{isTh ? 'คลิกขวาที่ไอคอนเซิร์ฟเวอร์ (มือถือให้กดค้าง)' : 'Right-click your server icon (press and hold on mobile)'}</li>
+                <li>{isTh ? 'เลือก Copy Server ID แล้วนำมาวางในช่องนี้' : 'Choose Copy Server ID and paste it here'}</li>
+              </ol>
+            </details>
 
-                {/* Status Pill Plate */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 16px',
-                  borderRadius: 10,
-                  background: guildData.guild.isSupporter ? 'rgba(16, 185, 129, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid ' + (guildData.guild.isSupporter ? 'rgba(16, 185, 129, 0.28)' : 'var(--border-subtle)')
-                }}>
-                  <span style={{ fontSize: 13, color: 'var(--text-sub)', whiteSpace: 'nowrap' }}>
-                    {lang === 'th' ? 'สถานะ:' : 'Status:'}
-                  </span>
-                  <span style={{
-                    fontWeight: 800,
-                    fontSize: 13,
-                    letterSpacing: '0.04em',
-                    color: guildData.guild.isSupporter ? '#34D399' : 'var(--text-dim)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    whiteSpace: 'nowrap'
-                  }}>
-                    {guildData.guild.isSupporter ? <IconShieldCheck size={16} /> : null}
-                    {guildData.guild.isSupporter ? 'SUPPORTER' : (lang === 'th' ? 'ทั่วไป (STANDARD)' : 'STANDARD')}
-                  </span>
-                </div>
-              </div>
-            ) : guildError ? (
-              <div style={{
-                background: 'rgba(239, 68, 68, 0.08)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                borderRadius: 14,
-                padding: '20px 18px',
-                textAlign: 'center',
-                color: '#FCA5A5',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 10
-              }}>
-                <div style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: '50%',
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#EF4444'
-                }}>
-                  <IconAlertCircle size={24} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 14, color: '#FFFFFF', marginBottom: 4 }}>
-                    {lang === 'th' ? 'ไม่พบบอท GOOLIX ในเซิร์ฟเวอร์นี้' : 'GOOLIX Bot Not Found'}
+            <div id="guild-result" aria-live="polite">
+              {guildData?.guild ? (
+                <div className="plate">
+                  <div className="guild-id">
+                    {guildData.guild.icon ? (
+                      <img src={guildData.guild.icon} alt="" className="guild-icon" />
+                    ) : (
+                      <div className="guild-icon" aria-hidden="true">
+                        {guildData.guild.name ? guildData.guild.name.substring(0, 2).toUpperCase() : 'BN'}
+                      </div>
+                    )}
+                    <div>
+                      <div className="guild-name">
+                        <span>{guildData.guild.name}</span>
+                        <IconCircleCheck size={18} aria-hidden="true" />
+                      </div>
+                      <div className="guild-meta">
+                        <span>ID: {guildData.guild.id}</span>
+                        <span>{guildData.guild.memberCount || 0} {isTh ? 'สมาชิก' : 'members'}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.5, maxWidth: 360, margin: '0 auto' }}>
-                    {lang === 'th'
+                  <div className="guild-status">
+                    <span>
+                      {isTh ? 'สถานะ:' : 'Status:'}
+                      <strong className={guildData.guild.isSupporter ? 'is-supporter' : undefined}>
+                        {guildData.guild.isSupporter ? <IconShieldCheck size={18} aria-hidden="true" /> : null}
+                        {guildData.guild.isSupporter ? 'SUPPORTER' : (isTh ? 'ทั่วไป (STANDARD)' : 'STANDARD')}
+                      </strong>
+                    </span>
+                    <a {...stepLink('support')} className="btn">
+                      <span>{isTh ? 'ไปขั้นตอนสนับสนุน' : 'Go to support'}</span>
+                      <IconArrowRight size={17} aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              ) : guildError ? (
+                <div className="plate plate-error">
+                  <IconAlertCircle size={28} aria-hidden="true" />
+                  <div>
+                    <strong>{isTh ? 'ไม่พบบอท GOOLIX ในเซิร์ฟเวอร์นี้' : 'GOOLIX Bot Not Found'}</strong>
+                    {isTh
                       ? 'ไม่พบบอทในเซิร์ฟเวอร์ ID นี้ กรุณาตรวจสอบ ID ให้ถูกต้อง หรือเชิญบอท GOOLIX เข้าเซิร์ฟเวอร์ก่อนเติมเงิน'
                       : 'Bot is not in this server. Please check the Guild ID or invite GOOLIX to your server before top-up.'}
                   </div>
+                  <a href={botInviteUrl} target="_blank" rel="noreferrer" className="btn btn-discord">
+                    <IconBrandDiscord size={18} aria-hidden="true" />
+                    <span>{isTh ? 'เชิญบอทเข้าเซิร์ฟเวอร์' : 'Invite GOOLIX Bot'}</span>
+                    <IconExternalLink size={16} aria-hidden="true" />
+                  </a>
                 </div>
-                <a
-                  href={botInviteUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    marginTop: 4,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    padding: '9px 18px',
-                    borderRadius: 10,
-                    background: '#5865F2',
-                    color: '#FFFFFF',
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    boxShadow: '0 4px 12px rgba(88, 101, 242, 0.4)',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <IconExternalLink size={15} />
-                  <span>{lang === 'th' ? 'เชิญบอทเข้าเซิร์ฟเวอร์ (Invite Bot)' : 'Invite GOOLIX Bot'}</span>
-                </a>
-              </div>
-            ) : (
-              <div style={{
-                background: 'rgba(5, 7, 12, 0.5)',
-                border: '1px dashed rgba(255, 255, 255, 0.1)',
-                borderRadius: 14,
-                padding: '20px 16px',
-                textAlign: 'center',
-                color: 'var(--text-dim)',
-                fontSize: 12
-              }}>
-                <IconServer size={22} style={{ color: 'var(--text-dim)', marginBottom: 6, opacity: 0.6 }} />
-                <div>{lang === 'th' ? 'กรอก Discord Guild ID ด้านบนเพื่อตรวจสอบสถานะเซิร์ฟเวอร์' : 'Enter Discord Guild ID above to inspect status'}</div>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="plate plate-empty">
+                  <IconServer size={24} aria-hidden="true" />
+                  <span>{isTh ? 'ผลการตรวจสอบเซิร์ฟเวอร์จะแสดงตรงนี้' : 'Your server status will show here'}</span>
+                </div>
+              )}
+            </div>
+          </section>
 
-          {/* CARD 2: BENEFIT COMPARISON */}
-          <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+          {/* STEP 2: PLAN COMPARISON */}
+          <section id="step-compare" tabIndex={-1} className="glass-panel step-card" aria-labelledby="step-compare-title">
+            <div className="step-head">
+              <span className="terminal-badge" aria-hidden="true">2</span>
               <div>
-                <h3 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
-                  {lang === 'th' ? 'เปรียบเทียบสิทธิประโยชน์' : 'Plan Comparison'}
-                </h3>
-                <div style={{ fontSize: 11.5, color: 'var(--text-dim)', marginTop: 3 }}>
-                  {lang === 'th' ? 'สิทธิ์ระดับเซิร์ฟเวอร์ ปลดล็อกพร้อมกันทุกคนในห้องเสียง' : 'Server-wide unlock for everyone in voice channel'}
-                </div>
+                <h2 id="step-compare-title">{isTh ? 'เปรียบเทียบสิทธิประโยชน์' : 'Plan comparison'}</h2>
+                <p>{isTh ? 'สิทธิ์ระดับเซิร์ฟเวอร์ ปลดล็อกพร้อมกันทุกคนในห้องเสียง' : 'Unlocks for everyone in the server at once'}</p>
               </div>
-              <span style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#34D399',
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(16, 185, 129, 0.28)',
-                padding: '4px 10px',
-                borderRadius: 8,
-                whiteSpace: 'nowrap'
-              }}>
-                {priceRate} {lang === 'th' ? 'บาท / 30 วัน' : 'THB / 30 Days'}
-              </span>
+              <span className="price-chip">{priceLabel}</span>
             </div>
 
-            {/* 2-Column Comparison Layout */}
-            <div className="benefit-grid-columns">
-              
-              {/* Column A: Standard */}
-              <div style={{
-                background: 'rgba(255, 255, 255, 0.02)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: 12,
-                padding: '16px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', minHeight: 24, marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#CBD5E1' }}>
-                    {lang === 'th' ? 'ทั่วไป (Standard)' : 'Standard'}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.2 }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#E2E8F0' }}>
-                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'ถอดรหัสตรงจากลิงก์ 100% (เพลงตรงปก)' : '100% Direct Link Decoding'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#CBD5E1' }}>
-                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'คิวสูงสุด 15 เพลง' : '15 songs in queue'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#CBD5E1' }}>
-                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'คุณภาพเสียงมาตรฐาน 64 kbps' : 'Standard 64 kbps audio'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#CBD5E1' }}>
-                    <IconCheck size={15} style={{ color: '#94A3B8', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'ใส่เพลย์ลิสต์ ครั้งละ 5 เพลง' : 'Add up to 5 songs per playlist'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#64748B' }}>
-                    <IconX size={15} style={{ color: 'rgba(248, 113, 113, 0.75)', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'จำกัดความยาวสูงสุด 10 นาที/เพลง' : 'Track capped at 10 mins'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#64748B' }}>
-                    <IconX size={15} style={{ color: 'rgba(248, 113, 113, 0.75)', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'แชร์ช่องสัญญาณ (หากเต็มต้องรอคิว)' : 'Shared stream slot queue'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#64748B' }}>
-                    <IconX size={15} style={{ color: 'rgba(248, 113, 113, 0.75)', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'ไม่มีระบบเล่นเพลงต่อเนื่อง (Autoplay)' : 'No continuous Autoplay'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Column B: Supporter (Highlighted) */}
-              <div style={{
-                background: 'rgba(16, 185, 129, 0.045)',
-                border: '1px solid rgba(16, 185, 129, 0.34)',
-                borderRadius: 12,
-                padding: '16px',
-                position: 'relative'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 24, marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid rgba(16, 185, 129, 0.16)' }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#34D399' }}>
-                    Supporter
-                  </div>
-                  <span style={{
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: '#34D399',
-                    background: 'rgba(16, 185, 129, 0.14)',
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                    padding: '2px 8px',
-                    borderRadius: 6
-                  }}>
-                    {lang === 'th' ? 'แนะนำ' : 'Recommended'}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12.2 }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#FFFFFF', fontWeight: 600 }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'ปลดล็อกทั้งเซิร์ฟเวอร์' : 'Unlocks for whole server'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'คุณภาพเสียงสูงสุด 96 kbps HQ' : '96 kbps HQ sound'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'Priority Fast Slot เปิดเพลงได้ทันที' : 'Priority Slot: instant access'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'เล่นเพลงและคลิปยาวได้ (เกิน 10 นาที)' : 'Extended track playback (> 10 min)'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'คิวสูงสุด 100 เพลง' : 'Expand queue to 100 songs'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'ใส่เพลย์ลิสต์ ครั้งละ 25 เพลง' : 'Add up to 25 songs per playlist'}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, color: '#F1F5F9' }}>
-                    <IconCheck size={15} style={{ color: '#34D399', flexShrink: 0, marginTop: 2 }} />
-                    <span>{lang === 'th' ? 'Smart Autoplay เพลงต่อเนื่องไม่มีสะดุด' : 'Smart continuous Autoplay'}</span>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
+            <table className="plan-table" aria-labelledby="step-compare-title">
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">{isTh ? 'ทั่วไป' : 'Standard'}</th>
+                  <th scope="col" className="is-plus">Supporter</th>
+                </tr>
+              </thead>
+              <tbody>
+                {planRows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row">{row.label}</th>
+                    <td>{row.free}</td>
+                    <td className="is-plus">{row.plus}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
         </div>
 
-        {/* RIGHT COLUMN: CHECKOUT TERMINAL (STEP 2) */}
-        <div className="glass-panel" style={{ padding: '22px 24px', borderRadius: 18, display: 'flex', flexDirection: 'column' }}>
-          
-          {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div className="terminal-badge">2</div>
-              <h2 style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF', margin: 0, letterSpacing: '-0.01em' }}>
-                {lang === 'th' ? 'ร่วมสมทบทุนค่าเซิร์ฟเวอร์' : 'Infrastructure Donation'}
-              </h2>
+        {/* STEP 3: CHECKOUT */}
+        <section id="step-support" tabIndex={-1} className="glass-panel step-card" aria-labelledby="step-support-title">
+          <div className="step-head">
+            <span className="terminal-badge" aria-hidden="true">3</span>
+            <div>
+              <h2 id="step-support-title">{isTh ? 'สนับสนุนเซิร์ฟเวอร์' : 'Support your server'}</h2>
+              <p>{isTh ? 'ร่วมสมทบทุนค่าใช้จ่ายด้านเซิร์ฟเวอร์เพื่อรับสิทธิ์ Priority Slot และสถานะ SUPPORTER (ไม่คืนเงินทุกกรณี)' : 'Contribute to server costs for Priority Slot & SUPPORTER status (Non-refundable)'}</p>
             </div>
-            <span style={{
-              fontSize: 10.5,
-              fontWeight: 600,
-              color: '#34D399',
-              padding: '2px 8px',
-              borderRadius: 6,
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              background: 'rgba(16, 185, 129, 0.14)',
-              letterSpacing: '0.02em'
-            }}>
-              Step 02
-            </span>
           </div>
 
-          <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px 0' }}>
-            {lang === 'th' ? 'ร่วมสมทบทุนค่าใช้จ่ายด้านเซิร์ฟเวอร์เพื่อรับสิทธิ์ Priority Slot และสถานะ SUPPORTER (ไม่คืนเงินทุกกรณี)' : 'Contribute to server costs for Priority Slot & SUPPORTER status (Non-refundable)'}
-          </p>
-
-          {/* Segmented Form Tabs: TrueMoney Voucher | Promo Drop */}
-          <div style={{
-            display: 'flex',
-            gap: 4,
-            background: 'rgba(255, 255, 255, 0.035)',
-            padding: 3,
-            borderRadius: 9,
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            marginBottom: 18
-          }}>
-            <button
-              type="button"
-              onClick={() => setFormTab('voucher')}
-              style={{
-                flex: 1,
-                padding: '8px 12px',
-                borderRadius: 7,
-                border: '1px solid transparent',
-                background: formTab === 'voucher' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                color: formTab === 'voucher' ? '#FFFFFF' : 'var(--text-sub)',
-                fontWeight: formTab === 'voucher' ? 600 : 500,
-                fontSize: 12.5,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 7
-              }}
-            >
-              <IconTrueMoneyVoucher size={17} />
-              <span>{lang === 'th' ? 'ซอง TrueMoney' : 'TrueMoney Voucher'}</span>
+          <div className="pay-tabs" role="group" aria-label={isTh ? 'วิธีรับสิทธิ์' : 'How to unlock'}>
+            <button type="button" aria-pressed={formTab === 'voucher'} onClick={() => setFormTab('voucher')}>
+              <IconTrueMoneyVoucher size={18} alt="" />
+              <span>{isTh ? 'ซอง TrueMoney' : 'TrueMoney Voucher'}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setFormTab('promo')}
-              style={{
-                flex: 1,
-                padding: '8px 12px',
-                borderRadius: 7,
-                border: '1px solid transparent',
-                background: formTab === 'promo' ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                color: formTab === 'promo' ? '#FFFFFF' : 'var(--text-sub)',
-                fontWeight: formTab === 'promo' ? 600 : 500,
-                fontSize: 12.5,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6
-              }}
-            >
-              <IconGift size={14} />
-              <span>{lang === 'th' ? 'โค้ดกิจกรรม' : 'Promo Drop'}</span>
+            <button type="button" aria-pressed={formTab === 'promo'} onClick={() => setFormTab('promo')}>
+              <IconGift size={17} aria-hidden="true" />
+              <span>{isTh ? 'โค้ดกิจกรรม' : 'Promo Drop'}</span>
             </button>
           </div>
+
 
           {/* Form Content */}
           {formTab === 'voucher' ? (
@@ -1186,13 +882,13 @@ export default function TopupView({ lang, onToast }) {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <IconFlame size={15} style={{ color: '#34D399' }} />
-                        <span style={{ fontSize: 12.5, fontWeight: 700, color: '#FFFFFF' }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: '#FFFFFF' }}>
                           {lang === 'th' ? 'หลอดสะสมยอดสนับสนุน' : 'Supporter Accumulation Pot'}
                         </span>
                       </div>
                       <div style={{
-                        fontSize: 11.5,
-                        fontWeight: 800,
+                        fontSize: 14,
+                        fontWeight: 800, whiteSpace: 'nowrap',
                         color: potBalance > 0 ? '#34D399' : 'var(--text-dim)',
                         background: potBalance > 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.05)',
                         padding: '2px 8px',
@@ -1224,7 +920,7 @@ export default function TopupView({ lang, onToast }) {
 
                     {/* Status Pill / Caption */}
                     <div style={{
-                      fontSize: 11.5,
+                      fontSize: 14,
                       marginTop: 8,
                       color: potBalance > 0 ? '#E2E8F0' : 'var(--text-dim)',
                       display: 'flex',
@@ -1241,14 +937,14 @@ export default function TopupView({ lang, onToast }) {
                           lang === 'th' ? 'เลือกหรือค้นหา Guild ID เพื่อดูหลอดสะสมของเซิร์ฟเวอร์' : 'Verify a Guild ID to view server pot'
                         )}
                       </span>
-                      <span style={{ fontWeight: 700, color: '#34D399', fontSize: 11 }}>
+                      <span style={{ fontWeight: 700, color: '#34D399', fontSize: 14 }}>
                         {potPercent}%
                       </span>
                     </div>
 
                     {/* Compact rules summary */}
                     <div style={{
-                      fontSize: 11,
+                      fontSize: 14,
                       color: 'var(--text-dim)',
                       marginTop: 8,
                       paddingTop: 8,
@@ -1275,7 +971,7 @@ export default function TopupView({ lang, onToast }) {
                   borderRadius: 12,
                   background: 'rgba(245, 158, 11, 0.1)',
                   border: '1px solid rgba(245, 158, 11, 0.35)',
-                  fontSize: 12.5,
+                  fontSize: 15,
                   lineHeight: 1.5,
                   color: '#FDE68A',
                   display: 'flex',
@@ -1300,47 +996,31 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Voucher URL Input */}
               <div style={{ marginBottom: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-sub)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 }}>
+                  <label htmlFor="voucher-link" className="field-label" style={{ marginBottom: 0 }}>
                     {lang === 'th' ? 'ลิงก์ซองของขวัญ TrueMoney' : 'TrueMoney Voucher Link'} <span style={{ color: '#EF4444' }}>*</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowVoucherGuideModal(true)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#34D399',
-                      fontSize: 11,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: 0
-                    }}
+                    className="text-button"
                   >
                     <IconHelp size={13} />
                     <span>{lang === 'th' ? 'วิธีสร้างซองของขวัญ' : 'How to create voucher?'}</span>
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div className="field-row">
                   <input
+                    id="voucher-link"
                     type="text"
+                    inputMode="url"
+                    autoComplete="off"
+                    aria-describedby="voucher-hint"
                     placeholder={isAdvanceLocked ? (guildData?.guild?.advanceLockMessage || (lang === 'th' ? `เซิร์ฟเวอร์มีวันคงเหลือเกิน ${guildData?.guild?.maxAdvanceDays || 60} วันแล้ว` : `Remaining days > ${guildData?.guild?.maxAdvanceDays || 60} days`)) : "https://gift.truemoney.com/campaign/?v=..."}
                     value={voucher}
                     onChange={(e) => setVoucher(e.target.value)}
                     disabled={isAdvanceLocked}
-                    style={{
-                      flex: 1,
-                      padding: '11px 14px',
-                      borderRadius: 10,
-                      background: isAdvanceLocked ? 'rgba(255, 255, 255, 0.03)' : 'rgba(5, 7, 12, 0.8)',
-                      border: '1px solid ' + (isAdvanceLocked ? 'rgba(255, 255, 255, 0.1)' : 'var(--border-light)'),
-                      color: isAdvanceLocked ? 'var(--text-dim)' : '#FFFFFF',
-                      fontSize: 12.5,
-                      cursor: isAdvanceLocked ? 'not-allowed' : 'text'
-                    }}
                     required={!isAdvanceLocked}
                   />
                   <button
@@ -1361,52 +1041,41 @@ export default function TopupView({ lang, onToast }) {
                     }}
                     disabled={isMaxStacked}
                     title={lang === 'th' ? 'กดเพื่อวางลิงก์ซองจากคลิปบอร์ด' : 'Paste voucher link from clipboard'}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '11px 14px',
-                      borderRadius: 10,
-                      background: 'rgba(255, 255, 255, 0.08)',
-                      border: '1px solid rgba(255, 255, 255, 0.16)',
-                      color: '#FFFFFF',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      cursor: isMaxStacked ? 'not-allowed' : 'pointer',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className="btn"
                   >
                     <IconClipboard size={15} />
                     <span>{lang === 'th' ? 'วางลิงก์' : 'Paste'}</span>
                   </button>
                 </div>
 
-                <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 5 }}>
+                <div id="voucher-hint" className="field-hint">
                   {lang === 'th' ? 'สร้างซองของขวัญแบบ "แบ่งเท่ากัน 1 คน" ในแอป TrueMoney' : 'Set to equal amount, 1 recipient'}
                 </div>
               </div>
 
               {/* Referral Code Input */}
               <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>
+                <label htmlFor="referral-code" className="field-label">
                   {lang === 'th' ? 'รหัสชวนเพื่อน (ถ้ามี)' : 'Referral Code (Optional)'}
                 </label>
                 {guildData?.referralConfig?.enabled === false ? (
-                  <div style={{ padding: '9px 12px', background: 'rgba(255, 255, 255, 0.025)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: 10, fontSize: 12, color: 'var(--text-dim)' }}>
+                  <div style={{ padding: '9px 12px', background: 'rgba(255, 255, 255, 0.025)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: 10, fontSize: 15, color: 'var(--text-dim)' }}>
                     {lang === 'th' ? 'แคมเปญชวนเพื่อนปิดรับสิทธิ์ชั่วคราวครับ' : 'Referral program is temporarily paused'}
                   </div>
                 ) : (guildData?.referralConfig?.expiresAt && Date.now() > guildData.referralConfig.expiresAt) ? (
-                  <div style={{ padding: '9px 12px', background: 'rgba(255, 255, 255, 0.025)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: 10, fontSize: 12, color: 'var(--text-dim)' }}>
+                  <div style={{ padding: '9px 12px', background: 'rgba(255, 255, 255, 0.025)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: 10, fontSize: 15, color: 'var(--text-dim)' }}>
                     {lang === 'th'
                       ? `โปรโมชั่นโค้ดชวนเพื่อนหมดเขตแล้ว (${new Date(guildData.referralConfig.expiresAt).toLocaleDateString('th-TH')})`
                       : `Referral promo has ended (${new Date(guildData.referralConfig.expiresAt).toLocaleDateString()})`}
                   </div>
                 ) : (
                   <>
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className="field-row">
                       <input
+                        id="referral-code"
+                        className="mono"
                         type="text"
+                        autoComplete="off"
                         placeholder={lang === 'th' ? 'เช่น REF-27641D หรือ VIPPLUS' : 'e.g. REF-27641D'}
                         value={referralCode}
                         onChange={(e) => {
@@ -1415,41 +1084,19 @@ export default function TopupView({ lang, onToast }) {
                           if (!val) setReferrerName('');
                         }}
                         disabled={isMaxStacked}
-                        style={{
-                          flex: 1,
-                          padding: '9px 12px',
-                          borderRadius: 10,
-                          background: isMaxStacked ? 'rgba(255, 255, 255, 0.03)' : 'rgba(5, 7, 12, 0.8)',
-                          border: '1px solid ' + (isMaxStacked ? 'rgba(255, 255, 255, 0.1)' : 'var(--border-light)'),
-                          color: isMaxStacked ? 'var(--text-dim)' : '#FFFFFF',
-                          fontSize: 12,
-                          fontFamily: 'var(--font-mono)',
-                          letterSpacing: '0.04em',
-                          cursor: isMaxStacked ? 'not-allowed' : 'text'
-                        }}
                       />
                       <button
                         type="button"
                         onClick={handleApplyReferral}
                         disabled={isMaxStacked}
-                        style={{
-                          padding: '0 14px',
-                          borderRadius: 10,
-                          background: 'rgba(255, 255, 255, 0.08)',
-                          border: '1px solid rgba(255, 255, 255, 0.16)',
-                          color: isMaxStacked ? 'var(--text-dim)' : '#FFFFFF',
-                          fontWeight: 600,
-                          fontSize: 12,
-                          cursor: isMaxStacked ? 'not-allowed' : 'pointer',
-                          whiteSpace: 'nowrap'
-                        }}
+                        className="btn"
                       >
                         {lang === 'th' ? 'ใช้โค้ด' : 'Apply'}
                       </button>
                     </div>
 
                     {referrerName && (
-                      <div style={{ fontSize: 11, color: '#34D399', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                      <div style={{ fontSize: 14, color: '#34D399', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                         <IconCircleCheck size={13} />
                         <span>{lang === 'th' ? `ผู้แนะนำ: เซิร์ฟเวอร์ ${referrerName}` : `Referrer: ${referrerName}`}</span>
                       </div>
@@ -1467,7 +1114,7 @@ export default function TopupView({ lang, onToast }) {
                   style={{
                     width: '100%',
                     padding: '13px 18px',
-                    fontSize: 14,
+                    fontSize: 16,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1488,13 +1135,13 @@ export default function TopupView({ lang, onToast }) {
                     <span>{lang === 'th' ? 'กำลังตรวจสอบยอดและทำรายการ...' : 'Verifying Voucher...'}</span>
                   ) : (
                     <>
-                      <IconTrueMoneyVoucher size={20} style={{ borderRadius: 3 }} />
+                      <IconTrueMoneyVoucher size={20} alt="" style={{ borderRadius: 3 }} />
                       <span>{lang === 'th' ? 'ยืนยันการร่วมสมทบทุนค่าเซิร์ฟเวอร์' : 'Confirm Infrastructure Contribution'}</span>
                     </>
                   )}
                 </button>
 
-                <div style={{ fontSize: 11, color: 'var(--text-dim)', textAlign: 'center', marginTop: 8 }}>
+                <div style={{ fontSize: 14, color: 'var(--text-dim)', textAlign: 'center', textWrap: 'balance', marginTop: 8 }}>
                   {lang === 'th'
                     ? 'เงินสมทบทุนจะนำไปจัดสรรทรัพยากรเซิร์ฟเวอร์ทันที และขอสงวนสิทธิ์ไม่คืนเงินทุกกรณี'
                     : 'Contributions are allocated immediately and are non-refundable.'}
@@ -1508,11 +1155,12 @@ export default function TopupView({ lang, onToast }) {
                 borderRadius: 10,
                 background: 'rgba(255, 255, 255, 0.025)',
                 border: '1px solid rgba(255, 255, 255, 0.07)',
-                fontSize: 11.5,
+                fontSize: 14,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 8,
+                flexWrap: 'wrap',
+                columnGap: 12,
                 color: 'var(--text-sub)'
               }}>
                 <span>{lang === 'th' ? 'พบปัญหาทางเทคนิคหรือสถานะไม่อัปเดต?' : 'Having technical issues?'}</span>
@@ -1524,9 +1172,10 @@ export default function TopupView({ lang, onToast }) {
                     color: '#93C5FD',
                     fontWeight: 600,
                     textDecoration: 'none',
-                    fontSize: 11.5,
+                    fontSize: 14,
                     display: 'inline-flex',
                     alignItems: 'center',
+                    minHeight: 44,
                     gap: 4,
                     whiteSpace: 'nowrap'
                   }}
@@ -1540,28 +1189,19 @@ export default function TopupView({ lang, onToast }) {
             /* Promo Code Drop Tab */
             <form onSubmit={handleRedeemPromo} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>
+                <label htmlFor="promo-code" className="field-label">
                   {lang === 'th' ? 'รหัสโค้ดกิจกรรม (Early-Bird Drop Code)' : 'Promo Code'}
                 </label>
                 <input
+                  id="promo-code"
+                  autoComplete="off"
                   type="text"
                   placeholder={lang === 'th' ? 'กรอกรหัสแคมเปญ เช่น EARLY30' : 'Enter promo code...'}
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '11px 14px',
-                    borderRadius: 10,
-                    background: 'rgba(5, 7, 12, 0.8)',
-                    border: '1px solid var(--border-light)',
-                    color: '#FFFFFF',
-                    fontSize: 12.5,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em'
-                  }}
                 />
-                <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 5 }}>
+                <div className="field-hint">
                   {lang === 'th' ? 'รหัสโปรโมชันแจกสิทธิ์ผู้สนับสนุนเซิร์ฟเวอร์ฟรี' : 'Redeem limited campaign code for free Supporter perks'}
                 </div>
               </div>
@@ -1571,7 +1211,7 @@ export default function TopupView({ lang, onToast }) {
                   type="submit"
                   disabled={submittingPromo}
                   className="btn btn-primary"
-                  style={{ width: '100%', padding: '13px 18px', fontSize: 14 }}
+                  style={{ width: '100%', padding: '13px 18px', fontSize: 16 }}
                 >
                   {submittingPromo ? (
                     <span>{lang === 'th' ? 'กำลังตรวจสอบสิทธิ์...' : 'Claiming...'}</span>
@@ -1594,7 +1234,7 @@ export default function TopupView({ lang, onToast }) {
             paddingTop: 12,
             marginTop: 14,
             borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-            fontSize: 11,
+            fontSize: 14,
             color: 'var(--text-dim)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1607,7 +1247,7 @@ export default function TopupView({ lang, onToast }) {
             </div>
           </div>
 
-        </div>
+        </section>
 
       </div>
 
@@ -1629,27 +1269,14 @@ export default function TopupView({ lang, onToast }) {
           flexWrap: 'wrap',
           gap: 12
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13.5, color: '#FFFFFF' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 16, color: '#FFFFFF' }}>
             <IconFileText size={16} style={{ color: '#34D399' }} />
             <span>{lang === 'th' ? 'ข้อกำหนดและเงื่อนไขการสนับสนุน (Disclaimer & Terms of Use)' : 'Terms of Service & Disclaimer'}</span>
           </div>
           <button
             type="button"
             onClick={() => setShowTosModal(true)}
-            style={{
-              background: 'rgba(16, 185, 129, 0.08)',
-              border: '1px solid rgba(16, 185, 129, 0.28)',
-              color: '#34D399',
-              borderRadius: 8,
-              padding: '5px 12px',
-              fontSize: 11.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              transition: 'all 0.18s ease'
-            }}
+            className="text-button"
           >
             <span>{lang === 'th' ? 'อ่านข้อตกลงฉบับเต็ม' : 'Read Full Terms'}</span>
             <IconArrowRight size={13} />
@@ -1698,6 +1325,7 @@ export default function TopupView({ lang, onToast }) {
               >
                 <button
                   type="button"
+                  aria-expanded={isOpen}
                   onClick={() => setOpenAccordion(isOpen ? null : idx)}
                   style={{
                     width: '100%',
@@ -1714,11 +1342,11 @@ export default function TopupView({ lang, onToast }) {
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: isOpen ? '#34D399' : '#E2E8F0' }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: isOpen ? '#34D399' : '#E2E8F0' }}>
                       {item.title}
                     </div>
                     {!isOpen && (
-                      <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 14, color: 'var(--text-dim)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {item.preview}
                       </div>
                     )}
@@ -1730,7 +1358,7 @@ export default function TopupView({ lang, onToast }) {
                 {isOpen && (
                   <div style={{
                     padding: '0 16px 14px 16px',
-                    fontSize: 11.5,
+                    fontSize: 14,
                     color: '#CBD5E1',
                     lineHeight: 1.65,
                     borderTop: '1px solid rgba(255, 255, 255, 0.04)',
@@ -1747,8 +1375,8 @@ export default function TopupView({ lang, onToast }) {
 
       {/* MODAL 1: HOW TO CREATE TRUEMONEY VOUCHER GUIDE */}
       {showVoucherGuideModal && (
-        <Modal onClose={() => setShowVoucherGuideModal(false)}>
-          <div style={{
+        <Modal className="public-modal" onClose={() => setShowVoucherGuideModal(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="voucher-guide-title" style={{
             background: 'var(--bg-surface)',
             border: '1px solid var(--border-light)',
             borderRadius: 18,
@@ -1763,45 +1391,42 @@ export default function TopupView({ lang, onToast }) {
               padding: '18px 22px',
               borderBottom: '1px solid var(--border-subtle)'
             }}>
-              <div style={{ fontWeight: 800, fontSize: 15, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <IconTrueMoneyVoucher size={22} />
+              <div id="voucher-guide-title" style={{ fontWeight: 800, fontSize: 18, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <IconTrueMoneyVoucher size={22} alt="" />
                 <span>{lang === 'th' ? 'วิธีสร้างซองของขวัญ TrueMoney' : 'How to Create TrueMoney Voucher'}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowVoucherGuideModal(false)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-sub)',
-                  cursor: 'pointer'
-                }}
+                autoFocus
+                className="btn"
+                aria-label={lang === 'th' ? 'ปิด' : 'Close'}
               >
-                <IconX size={18} />
+                <IconX size={18} aria-hidden="true" />
               </button>
             </div>
 
-            <div style={{ padding: '20px 22px', fontSize: 12.5, color: 'var(--text-sub)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ padding: '20px 22px', fontSize: 15, color: 'var(--text-sub)', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>1</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>1</div>
                 <div>{lang === 'th' ? 'เปิดแอปพลิเคชัน TrueMoney ในโทรศัพท์ของคุณ' : 'Open the TrueMoney app on your phone'}</div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</div>
                 <div>{lang === 'th' ? 'เลือกเมนู "ส่งของขวัญ" หรือ "ซองของขวัญ"' : 'Select "Send Gift" or "Gift Voucher" menu'}</div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</div>
                 <div>
                   {lang === 'th' ? 'กรอกยอดเงิน ' : 'Enter amount '}
                   <strong style={{ color: '#34D399' }}>{lang === 'th' ? 'ขั้นต่ำ 10 บาทขึ้นไป' : 'min 10 THB'}</strong>
-                  <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                  <div style={{ fontSize: 14, color: 'var(--text-dim)', marginTop: 2 }}>
                     {lang === 'th' ? `(เช่น 10, 20 หรือ ${priceRate} บาท — ระบบจะสะสมในหลอด เมื่อครบ ${priceRate} บาท ปลดล็อก 30 วันทันที เศษเงินที่เกินจะยกยอดสะสมต่อไป)` : `(e.g. 10, 20 or ${priceRate} THB — accumulates into pot; unlocks 30 days every ${priceRate} THB reached)`}
                   </div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>4</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>4</div>
                 <div>
                   {lang === 'th' ? 'เลือกประเภท ' : 'Choose '}
                   <strong style={{ color: '#FFFFFF' }}>"{lang === 'th' ? 'แบ่งจำนวนเงินเท่ากัน' : 'Equal amount'}"</strong>
@@ -1810,24 +1435,14 @@ export default function TopupView({ lang, onToast }) {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>5</div>
+                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#34D399', fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>5</div>
                 <div>{lang === 'th' ? 'กดสร้างซอง แล้วกด "คัดลอกลิงก์" นำมาวางในช่องลิงก์ซองของขวัญ' : 'Generate voucher, copy the link, and paste into the voucher input'}</div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowVoucherGuideModal(false)}
-                style={{
-                  marginTop: 10,
-                  padding: '11px',
-                  borderRadius: 10,
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.16)',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: 'pointer'
-                }}
+                className="btn"
               >
                 {lang === 'th' ? 'เข้าใจแล้ว' : 'Got it'}
               </button>
@@ -1838,8 +1453,8 @@ export default function TopupView({ lang, onToast }) {
 
       {/* MODAL 2: FULL TERMS OF SERVICE DIALOG */}
       {showTosModal && (
-        <Modal onClose={() => setShowTosModal(false)}>
-          <div style={{
+        <Modal className="public-modal" onClose={() => setShowTosModal(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="tos-title" style={{
             background: 'var(--bg-surface)',
             border: '1px solid var(--border-light)',
             borderRadius: 18,
@@ -1860,29 +1475,19 @@ export default function TopupView({ lang, onToast }) {
               background: 'rgba(255, 255, 255, 0.02)'
             }}>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 16, color: '#FFF', letterSpacing: '-0.01em' }}>
+                <div id="tos-title" style={{ fontWeight: 800, fontSize: 18, color: '#FFF' }}>
                   {lang === 'th' ? 'ข้อตกลงและเงื่อนไขการใช้งาน (Terms of Service)' : 'Terms of Service (Full Agreement)'}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>
+                <div style={{ fontSize: 14, color: 'var(--text-sub)', marginTop: 2 }}>
                   {lang === 'th' ? 'GOOLIX Audio Engine • อัปเดตล่าสุด: พฤศจิกายน 2026' : 'GOOLIX Audio Engine • Last Updated: November 2026'}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowTosModal(false)}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-sub)',
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  transition: 'all 0.18s ease'
-                }}
+                autoFocus
+                className="btn"
+                aria-label={lang === 'th' ? 'ปิด' : 'Close'}
               >
                 <IconX size={16} />
               </button>
@@ -1892,7 +1497,7 @@ export default function TopupView({ lang, onToast }) {
             <div style={{
               padding: '26px',
               overflowY: 'auto',
-              fontSize: 12.5,
+              fontSize: 15,
               lineHeight: 1.7,
               color: 'var(--text-sub)',
               display: 'flex',
@@ -1907,7 +1512,7 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Section 1 */}
               <div>
-                <h4 style={{ margin: '0 0 8px 0', fontSize: 13.5, fontWeight: 700, color: '#FFF' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: 16, fontWeight: 700, color: '#FFF' }}>
                   {lang === 'th'
                     ? '1. โมเดลการสนับสนุนและหลอดสะสมยอด (Supporter Pot Model)'
                     : '1. Supporter Pot & Cycle Model'}
@@ -1923,7 +1528,7 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Section 2 */}
               <div>
-                <h4 style={{ margin: '0 0 8px 0', fontSize: 13.5, fontWeight: 700, color: '#FFF' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: 16, fontWeight: 700, color: '#FFF' }}>
                   {lang === 'th'
                     ? '2. อายุของยอดสะสมและนโยบายไม่คืนเงิน (Pot Validity & Non-refundable Policy)'
                     : '2. Pot Validity & Non-refundable Policy'}
@@ -1939,7 +1544,7 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Section 3 */}
               <div>
-                <h4 style={{ margin: '0 0 8px 0', fontSize: 13.5, fontWeight: 700, color: '#FFF' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: 16, fontWeight: 700, color: '#FFF' }}>
                   {lang === 'th'
                     ? '3. กรณีพบปัญหาทางเทคนิค (Technical Support)'
                     : '3. Technical Support & Manual Activation'}
@@ -1959,12 +1564,12 @@ export default function TopupView({ lang, onToast }) {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 6,
-                        color: '#5865F2',
+                        color: '#C7D2FE',
                         background: 'rgba(88, 101, 242, 0.12)',
                         border: '1px solid rgba(88, 101, 242, 0.3)',
                         padding: '4px 10px',
                         borderRadius: 6,
-                        fontSize: 11.5,
+                        fontSize: 14,
                         fontWeight: 700,
                         textDecoration: 'none'
                       }}
@@ -1978,7 +1583,7 @@ export default function TopupView({ lang, onToast }) {
 
               {/* Section 4 */}
               <div>
-                <h4 style={{ margin: '0 0 8px 0', fontSize: 13.5, fontWeight: 700, color: '#FFF' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: 16, fontWeight: 700, color: '#FFF' }}>
                   {lang === 'th'
                     ? '4. ข้อจำกัดความรับผิดชอบ (Content & Media Disclaimer)'
                     : '4. Legal Disclaimer & Mere Conduit'}
@@ -2005,7 +1610,7 @@ export default function TopupView({ lang, onToast }) {
                 type="button"
                 onClick={() => setShowTosModal(false)}
                 className="btn btn-primary"
-                style={{ padding: '9px 24px', fontSize: 13 }}
+                style={{ padding: '9px 24px', fontSize: 15 }}
               >
                 {lang === 'th' ? 'เข้าใจและยอมรับข้อตกลง' : 'I Understand & Agree'}
               </button>

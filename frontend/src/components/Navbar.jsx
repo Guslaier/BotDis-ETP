@@ -32,10 +32,7 @@ export default function Navbar({
     <header className="site-navbar">
       <div
         className="site-navbar-inner"
-        style={{
-          maxWidth: isAdmin ? 1280 : 1080,
-          paddingInline: isAdmin ? 20 : 18
-        }}
+        style={isAdmin ? { maxWidth: 1280, paddingInline: 20 } : undefined}
       >
         <a
           href={isAdmin ? '#top' : '/'}

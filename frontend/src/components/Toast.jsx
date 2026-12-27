@@ -22,7 +22,7 @@ export default function Toast({ toasts, onDismiss }) {
   };
 
   return (
-    <div style={{
+    <div className="toast-stack" role="status" style={{
       position: 'fixed',
       top: 24,
       right: 24,
@@ -54,10 +54,13 @@ export default function Toast({ toasts, onDismiss }) {
         >
           <div style={{ marginTop: 2, flexShrink: 0 }}>{icons[t.type] || icons.info}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            {t.title && <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2, color: '#FFF' }}>{t.title}</div>}
-            <div style={{ fontSize: 12, color: 'var(--text-sub)', wordBreak: 'break-word', lineHeight: 1.45 }}>{t.message}</div>
+            {t.title && <div className="toast-title" style={{ fontWeight: 700, fontSize: 13, marginBottom: 2, color: '#FFF' }}>{t.title}</div>}
+            <div className="toast-text" style={{ fontSize: 12, color: 'var(--text-sub)', wordBreak: 'break-word', lineHeight: 1.45 }}>{t.message}</div>
           </div>
           <button
+            type="button"
+            className="toast-close"
+            aria-label="Close"
             onClick={() => onDismiss(t.id)}
             style={{
               background: 'none',
