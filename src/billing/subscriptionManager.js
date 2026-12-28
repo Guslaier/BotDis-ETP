@@ -167,6 +167,11 @@ class SubscriptionManager extends EventEmitter {
         return false;
     }
 
+    /** Songs over the plan's length, and live streams, are for Supporters. The player skips them otherwise. */
+    exceedsSongLimit(track, tierConfig) {
+        return !tierConfig.isSupporter && (track.duration > (tierConfig.maxSongDuration || 600) || Boolean(track.isStream));
+    }
+
     getTierConfig(guildId) {
         const supporter = this.isSupporter(guildId);
         const sub = this.getGuildSubscription(guildId);

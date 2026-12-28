@@ -104,7 +104,7 @@ module.exports = {
             if (addedTracks.length >= maxPlaylistAllowed) break;
             if (player.queue.length + addedTracks.length >= tierConfig.maxQueue) break;
 
-            if (!tierConfig.isSupporter && (track.duration > (tierConfig.maxSongDuration || 600) || track.isStream)) {
+            if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
                 skippedOver30Min++;
                 continue;
             }

@@ -73,7 +73,7 @@ class OnboardingHelper {
                     name: '💎 3. Supporter Perks / สิทธิพิเศษผู้สนับสนุน',
                     value: [
                         '⚡ **Priority Lane** — Instant stream slot, no waiting in line',
-                        '🎵 **Extended Queue** — Up to 50 songs & 25 playlist items',
+                        '🎵 **Extended Queue** — Up to 100 songs & 25 playlist items',
                         '📻 **Unlimited Stream** — Stream tracks and live broadcasts without length limits',
                         '🔄 **Autoplay Engine** — Automatic continuous music streaming',
                         '🎧 **HQ Quality** — Pristine Opus 96k HQ audio'

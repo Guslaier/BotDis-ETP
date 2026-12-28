@@ -17,6 +17,7 @@ const banManager = require('../moderation/banManager');
 const featureManager = require('../helpers/featureManager');
 const campaignManager = require('../campaigns/campaignManager');
 const botProfileHelper = require('../helpers/botProfileHelper');
+const { inviteUrl: createInviteUrl } = require('../helpers/botPermissions');
 
 class AdminServer {
     constructor(client, kazagumo) {
@@ -342,7 +343,7 @@ class AdminServer {
         // --- Public APIs ---
         if (pathname === '/api/public/bot-info' && req.method === 'GET') {
             const botClientId = this.client.user?.id || '1525402020096249856';
-            const inviteUrl = `https://discord.com/oauth2/authorize?client_id=${botClientId}&permissions=8&scope=bot%20applications.commands`;
+            const inviteUrl = createInviteUrl(botClientId);
             const players = this.kazagumo?.players ? Array.from(this.kazagumo.players.values()) : [];
             const activeStreams = players.filter(p => p && !p._destroyed && p.playing).length;
             const guildCount = this.client.guilds?.cache?.size || 0;
@@ -374,7 +375,7 @@ class AdminServer {
 
             const guild = this.client.guilds.cache.get(guildId);
             const botClientId = this.client.user?.id || '1525402020096249856';
-            const botInviteUrl = `https://discord.com/oauth2/authorize?client_id=${botClientId}&permissions=8&scope=bot%20applications.commands`;
+            const botInviteUrl = createInviteUrl(botClientId);
 
             if (!guild) {
                 return this._sendJson(res, 404, {

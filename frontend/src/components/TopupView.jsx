@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import { PLAN_LIMITS } from '../planLimits';
+import { DEFAULT_INVITE_URL } from '../botInvite';
 import { 
   IconSparkles, IconCircleCheck, IconAlertCircle, IconGift, IconServer, IconShieldCheck, 
   IconClock, IconArrowRight, IconCopy, IconBolt, IconMusic, IconAward,
@@ -35,7 +36,7 @@ export default function TopupView({ lang, onToast, onNavigateAddBot, startAtSupp
   const [userId, setUserId] = useState('');
   const [guildData, setGuildData] = useState(null);
   const [guildError, setGuildError] = useState(null);
-  const [botInviteUrl, setBotInviteUrl] = useState('https://discord.com/oauth2/authorize?client_id=1525402020096249856&permissions=8&scope=bot%20applications.commands');
+  const [botInviteUrl, setBotInviteUrl] = useState(DEFAULT_INVITE_URL);
   const [loadingGuild, setLoadingGuild] = useState(false);
   const [formTab, setFormTab] = useState('voucher'); // 'voucher' | 'promo'
   const [showTosModal, setShowTosModal] = useState(false);

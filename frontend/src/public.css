@@ -932,6 +932,12 @@
   font-size: 15px;
 }
 
+.addbot-perms-note {
+  color: var(--text-sub);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 /* Pop-up messages sit below the navigation so they never cover the language switch */
 .portal-public .toast-stack {
   inset-block-start: 76px !important;

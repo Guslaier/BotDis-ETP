@@ -18,6 +18,7 @@ const banManager = require('./src/moderation/banManager');
 const lyricsHelper = require('./src/helpers/lyricsHelper');
 const dbManager = require('./src/database/dbManager');
 const controlGuard = require('./src/helpers/controlGuard');
+const botPermissions = require('./src/helpers/botPermissions');
 const { sendLyrics } = require('./src/helpers/liveLyrics');
 const { SessionStore, restoreAll } = require('./src/helpers/sessionStore');
 const nodeRouter = require('./src/cluster/NodeRouter');
@@ -827,6 +828,14 @@ client.on('interactionCreate', async interaction => {
                 });
             }
 
+            const voiceAccess = botPermissions.checkVoice(interaction, kazagumo.players.get(guildId));
+            if (!voiceAccess.allowed) {
+                return interaction.reply({
+                    embeds: [new EmbedBuilder().setColor('#EF4444').setDescription(i18n.t(guildId, voiceAccess.key, voiceAccess.vars))],
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
             const host = subscriptionManager.getPublicWebUrl();
             const donateUrl = `${host}/donate?guild=${guildId}&guildId=${guildId}&userId=${interaction.user.id}`;
             const donateRow = new ActionRowBuilder().addComponents(
@@ -899,12 +908,12 @@ client.on('interactionCreate', async interaction => {
 
             if (result.type === 'PLAYLIST') {
                 const addedTracks = [];
-                let skippedOver30Min = 0;
+                let skippedTooLong = 0;
 
                 for (const track of result.tracks) {
                     if (player.queue.length + addedTracks.length >= tierConfig.maxQueue) break;
-                    if (!tierConfig.isSupporter && (track.duration > 1800 || track.isStream)) {
-                        skippedOver30Min++;
+                    if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
+                        skippedTooLong++;
                         continue;
                     }
                     addedTracks.push(track);
@@ -912,14 +921,14 @@ client.on('interactionCreate', async interaction => {
                 }
 
                 let msg = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${addedTracks.length} tracks)`;
-                if (skippedOver30Min > 0) {
-                    msg += `\n*(Skipped ${skippedOver30Min} tracks > 30 mins for Free Tier)*`;
+                if (skippedTooLong > 0) {
+                    msg += `\n${i18n.t(guildId, 'PLAYLIST_SKIPPED_30MIN', { count: skippedTooLong })}`;
                 }
                 embed.setDescription(msg);
                 await interaction.followUp({ embeds: [embed], flags: MessageFlags.Ephemeral });
             } else {
                 const track = result.tracks[0];
-                if (!tierConfig.isSupporter && (track.duration > 1800 || track.isStream)) {
+                if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
                     const durationMin = Math.floor((track.duration || 0) / 60);
                     embed.setColor('#FFD600')
                         .setTitle(i18n.t(guildId, 'SONG_TOO_LONG_TITLE'))
@@ -970,7 +979,9 @@ client.on('interactionCreate', async interaction => {
 
     console.log(`[Interaction] /${interaction.commandName} | User: ${interaction.user.tag} (${interaction.user.id}) | Guild: "${interaction.guild?.name || interaction.guildId}"`);
 
-    const access = controlGuard.checkCommand(interaction, kazagumo.players.get(interaction.guildId));
+    const activePlayer = kazagumo.players.get(interaction.guildId);
+    let access = controlGuard.checkCommand(interaction, activePlayer);
+    if (access.allowed) access = botPermissions.checkCommand(interaction, activePlayer);
     if (!access.allowed) {
         return interaction.reply({
             embeds: [new EmbedBuilder().setColor('#FF69B4').setDescription(i18n.t(interaction.guildId, access.key, access.vars))],
@@ -980,6 +991,10 @@ client.on('interactionCreate', async interaction => {
 
     try {
         await command.run(client, interaction, kazagumo);
+        const newPlayer = !activePlayer && kazagumo.players.get(interaction.guildId);
+        if (newPlayer && !botPermissions.canPostCard(interaction)) {
+            await interaction.followUp({ content: i18n.t(interaction.guildId, 'CARD_NO_ACCESS'), flags: MessageFlags.Ephemeral }).catch(() => {});
+        }
     } catch (error) {
         console.error(error);
         const errorEmbed = new EmbedBuilder()

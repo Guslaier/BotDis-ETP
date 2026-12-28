@@ -106,7 +106,7 @@ module.exports = {
                 if (player.queue.length + addedTracks.length >= tierConfig.maxQueue) break;
 
                 // Song duration limit check for free tier (default 10 min / 600s)
-                if (!tierConfig.isSupporter && (track.duration > (tierConfig.maxSongDuration || 600) || track.isStream)) {
+                if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
                     skippedOver30Min++;
                     continue;
                 }
@@ -124,7 +124,7 @@ module.exports = {
             const track = result.tracks[0];
 
             // 3. Duration limit check for single song (10 min / 600s)
-            if (!tierConfig.isSupporter && (track.duration > (tierConfig.maxSongDuration || 600) || track.isStream)) {
+            if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
                 const durationMin = Math.floor((track.duration || 0) / 60);
                 embed.setColor('#FFD600')
                     .setTitle(i18n.t(guildId, 'SONG_TOO_LONG_TITLE'))

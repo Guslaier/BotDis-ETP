@@ -4,6 +4,9 @@ const dictionary = {
     th: {
         // Voice & Permissions
         VOICE_JOIN_REQUIRED: '❌ ต้องเข้าห้องเสียงก่อนนะ เดี๋ยว GOOLIX เหงาแย่เลย! 🥺',
+        VOICE_NO_ACCESS: '❌ GOOLIX เข้าห้อง {channel} ไม่ได้ครับ ให้แอดมินเปิดสิทธิ์ View Channel, Connect และ Speak ให้บอทในห้องนั้นก่อน',
+        VOICE_ROOM_FULL: '❌ ห้อง {channel} เต็มแล้ว GOOLIX เลยเข้าไม่ได้ครับ ลองเพิ่มจำนวนคนในห้อง หรือย้ายไปห้องอื่น',
+        CARD_NO_ACCESS: 'ℹ️ GOOLIX ส่งการ์ดควบคุมเพลงในช่องนี้ไม่ได้ครับ ให้แอดมินเปิดสิทธิ์ View Channel, Send Messages และ Embed Links ให้บอท หรือสั่งจากช่องอื่น',
         VOICE_SAME_REQUIRED: '❌ ต้องเข้าห้องเสียงเดียวกับ GOOLIX ก่อนนะ ถึงจะคุมสเตจได้! 🔊',
         DJ_ONLY: '❌ เซิร์ฟเวอร์นี้ให้ {role} เป็นคนคุมเพลงครับ (อยากข้ามเพลง กด Skip เพื่อโหวตได้)',
         SKIP_VOTE: '🗳️ โหวตข้ามเพลงแล้ว **{votes}/{needed}** เสียง ใครอยากข้ามด้วยกด Skip หรือพิมพ์ `/gskip` ได้เลย',
@@ -175,6 +178,9 @@ const dictionary = {
     en: {
         // Voice & Permissions
         VOICE_JOIN_REQUIRED: '❌ You must join a voice channel first so GOOLIX can groove with you! 🥺',
+        VOICE_NO_ACCESS: '❌ GOOLIX cannot use {channel}. Ask an admin to allow the bot View Channel, Connect and Speak there.',
+        VOICE_ROOM_FULL: '❌ {channel} is full, so GOOLIX cannot join. Raise the user limit or use another room.',
+        CARD_NO_ACCESS: 'ℹ️ GOOLIX cannot post the player card in this channel. Ask an admin to allow View Channel, Send Messages and Embed Links, or use another channel.',
         VOICE_SAME_REQUIRED: '❌ You must be in the same voice channel as GOOLIX to control the stage! 🔊',
         DJ_ONLY: '❌ {role} controls the music on this server. (Press Skip to vote for skipping a song.)',
         SKIP_VOTE: '🗳️ Skip votes: **{votes}/{needed}**. Press Skip or use `/gskip` to add yours.',

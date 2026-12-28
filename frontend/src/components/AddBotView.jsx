@@ -12,9 +12,8 @@ import {
   IconSparkles,
   IconTerminal2
 } from '@tabler/icons-react';
+import { DEFAULT_CLIENT_ID, DEFAULT_INVITE_URL } from '../botInvite';
 
-const DEFAULT_CLIENT_ID = '1525402020096249856';
-const DEFAULT_INVITE_URL = `https://discord.com/oauth2/authorize?client_id=${DEFAULT_CLIENT_ID}&permissions=8&scope=bot%20applications.commands`;
 
 const QUICK_COMMANDS = [
   { cmd: '/gplay', th: 'เปิดเพลงจาก YouTube, SoundCloud หรือพิมพ์ชื่อเพลง', en: 'Play songs from YouTube, SoundCloud, or keyword search' },
@@ -344,8 +343,10 @@ export default function AddBotView({ lang, onToast, onNavigateDonate }) {
           <ul className="addbot-perms-list">
             <li>{isTh ? 'เชื่อมต่อและส่งเสียงใน Voice Channel' : 'Connect and speak in voice channels'}</li>
             <li>{isTh ? 'ส่งการ์ดควบคุมเพลงและปุ่มกดในช่องแชท' : 'Send interactive Now Playing cards and embeds'}</li>
+            <li>{isTh ? 'อ่านประวัติข้อความ เพื่อลบการ์ดเพลงเก่าของบอท' : 'Read message history, to clean up its own old cards'}</li>
             <li>{isTh ? 'ลงทะเบียนและรับคำสั่ง Slash Commands' : 'Register and respond to Slash Commands'}</li>
           </ul>
+          <p className="addbot-perms-note">{isTh ? 'ไม่ขอสิทธิ์ Administrator ถ้าจะใช้ในห้องส่วนตัว ให้เพิ่มบอทเข้าห้องนั้นก่อน' : 'Never asks for Administrator. To use a private channel, add the bot to it first.'}</p>
         </div>
       </section>
     </div>
