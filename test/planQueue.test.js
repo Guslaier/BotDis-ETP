@@ -21,7 +21,8 @@ async function run(t, command, { supporter = false, found = [], favorites = null
 
     const queue = songs(queued);
     queue.add = (track) => queue.push(track);
-    const player = { queue, playing: true };
+    let skips = 0;
+    const player = { queue, playing: true, skip: () => { skips++; } };
     const replies = [];
     const reply = async (message) => { replies.push(message); };
     const interaction = {
@@ -43,7 +44,7 @@ async function run(t, command, { supporter = false, found = [], favorites = null
     };
     await require(`../commands/${command}`).run({ user: { displayAvatarURL: () => null } }, interaction, kazagumo);
     const text = replies.map(r => r.embeds?.[0]?.data?.description ?? r.content).join('\n');
-    return { added: queue.length - queued, text };
+    return { added: queue.length - queued, text, skips, queue };
 }
 
 const say = (key, vars) => i18n.t(GUILD, key, vars);
@@ -57,6 +58,19 @@ test('a playlist gives a free server 5 songs and a Supporter 25, from either com
         assert.equal(plus.added, 25, command);
         assert.ok(!plus.text.includes(say('PLAYLIST_LIMIT_FREE')), command);
     }
+});
+
+test('/gskipplay puts a playlist first, within the same limits', async (t) => {
+    const free = await run(t, 'gskipplay', { queued: 2, found: [song('long', 900), ...songs(25)] });
+    assert.deepEqual([free.added, free.skips], [5, 1]);
+    assert.deepEqual(free.queue.map(track => track.title), [1, 2, 3, 4, 5, 1, 2].map(n => `Song ${n}`));
+    assert.ok(free.text.includes(say('PLAYLIST_LIMIT_FREE')));
+    assert.ok(free.text.includes(say('PLAYLIST_SKIPPED_30MIN', { count: 1 })));
+    assert.equal((await run(t, 'gskipplay', { supporter: true, found: songs(25) })).added, 25);
+
+    const allLong = await run(t, 'gskipplay', { found: songs(3, 900) });
+    assert.deepEqual([allLong.added, allLong.skips], [0, 0], 'the current song keeps playing');
+    assert.equal(allLong.text, say('PLAYLIST_SKIPPED_30MIN', { count: 3 }));
 });
 
 test('a Supporter still gets the whole playlist when many songs are waiting', async (t) => {

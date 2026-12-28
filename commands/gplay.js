@@ -2,6 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const settingsManager = require('../src/helpers/settingsManager');
 const subscriptionManager = require('../src/billing/subscriptionManager');
 const i18n = require('../src/helpers/i18nHelper');
+const roomQuota = require('../src/helpers/roomQuota');
 const planQueue = require('../src/helpers/planQueue');
 
 module.exports = {
@@ -49,19 +50,8 @@ module.exports = {
         );
 
         // 1. Slot Guard Check
-        const slotCheck = subscriptionManager.checkStreamSlot(interaction.guild.id, kazagumo, client);
-        if (!slotCheck.allowed) {
-            let msg = slotCheck.message;
-            if (slotCheck.reason === 'FREE_SLOTS_FULL') {
-                msg = i18n.t(guildId, 'SLOTS_FULL', { current: slotCheck.current, max: slotCheck.max });
-            } else if (slotCheck.reason === 'CLUSTER_FULL') {
-                msg = i18n.t(guildId, 'CLUSTER_FULL');
-            }
-            embed.setColor('#FFD600')
-                .setTitle(i18n.t(guildId, 'SLOTS_FULL_TITLE'))
-                .setDescription(msg);
-            return interaction.reply({ embeds: [embed], components: [donateRow] });
-        }
+        const refused = roomQuota.refusal(interaction, kazagumo, client);
+        if (refused) return interaction.reply(refused);
 
         const tierConfig = subscriptionManager.getTierConfig(interaction.guild.id);
         const query = interaction.options.getString('query');

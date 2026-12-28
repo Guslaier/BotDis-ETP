@@ -20,6 +20,7 @@ const dbManager = require('./src/database/dbManager');
 const controlGuard = require('./src/helpers/controlGuard');
 const botPermissions = require('./src/helpers/botPermissions');
 const planQueue = require('./src/helpers/planQueue');
+const roomQuota = require('./src/helpers/roomQuota');
 const { sendLyrics } = require('./src/helpers/liveLyrics');
 const { SessionStore, restoreAll } = require('./src/helpers/sessionStore');
 const nodeRouter = require('./src/cluster/NodeRouter');
@@ -847,14 +848,8 @@ client.on('interactionCreate', async interaction => {
             );
 
             // Slot Guard Check
-            const slotCheck = subscriptionManager.checkStreamSlot(guildId, kazagumo, client);
-            if (!slotCheck.allowed) {
-                const embed = new EmbedBuilder()
-                    .setColor('#FFD600')
-                    .setTitle(i18n.t(guildId, 'SLOTS_FULL_TITLE'))
-                    .setDescription(slotCheck.message);
-                return interaction.reply({ embeds: [embed], components: [donateRow], flags: MessageFlags.Ephemeral });
-            }
+            const refused = roomQuota.refusal(interaction, kazagumo, client);
+            if (refused) return interaction.reply({ ...refused, flags: MessageFlags.Ephemeral });
 
             await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 

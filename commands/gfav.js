@@ -4,6 +4,7 @@ const settingsManager = require('../src/helpers/settingsManager');
 const i18n = require('../src/helpers/i18nHelper');
 const subscriptionManager = require('../src/billing/subscriptionManager');
 const planQueue = require('../src/helpers/planQueue');
+const roomQuota = require('../src/helpers/roomQuota');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -117,6 +118,9 @@ module.exports = {
                 embed.setDescription(i18n.t(guildId, 'FAV_EMPTY'));
                 return interaction.reply({ embeds: [embed], flags: 64 });
             }
+
+            const refused = roomQuota.refusal(interaction, kazagumo, client);
+            if (refused) return interaction.reply(refused);
 
             await interaction.deferReply();
 

@@ -276,6 +276,10 @@ class SubscriptionManager extends EventEmitter {
             };
         }
 
+        // A room that is already open holds its slot, so adding songs to it needs no new one.
+        const own = kazagumo?.players?.get(guildId);
+        if (own && own.connection && !own._destroyed) return { allowed: true, slotType: 'ACTIVE_ROOM' };
+
         const config = this.getConfig();
         const campaignManager = require('../campaigns/campaignManager');
         const activeCamp = campaignManager.getActiveCampaign();

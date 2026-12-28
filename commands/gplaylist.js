@@ -1,7 +1,8 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 const settingsManager = require('../src/helpers/settingsManager');
 const subscriptionManager = require('../src/billing/subscriptionManager');
 const i18n = require('../src/helpers/i18nHelper');
+const roomQuota = require('../src/helpers/roomQuota');
 const planQueue = require('../src/helpers/planQueue');
 
 module.exports = {
@@ -46,29 +47,9 @@ module.exports = {
             return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
-        const host = subscriptionManager.getPublicWebUrl();
-        const donateUrl = `${host}/donate?guild=${guildId}&guildId=${guildId}&userId=${interaction.user.id}`;
-        const donateRow = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setLabel(i18n.t(guildId, 'DONATE_BTN_LABEL'))
-                .setStyle(ButtonStyle.Link)
-                .setURL(donateUrl)
-        );
-
         // 1. Slot Guard Check
-        const slotCheck = subscriptionManager.checkStreamSlot(guildId, kazagumo, client);
-        if (!slotCheck.allowed) {
-            let msg = slotCheck.message;
-            if (slotCheck.reason === 'FREE_SLOTS_FULL') {
-                msg = i18n.t(guildId, 'SLOTS_FULL', { current: slotCheck.current, max: slotCheck.max });
-            } else if (slotCheck.reason === 'CLUSTER_FULL') {
-                msg = i18n.t(guildId, 'CLUSTER_FULL');
-            }
-            embed.setColor('#FFD600')
-                .setTitle(i18n.t(guildId, 'SLOTS_FULL_TITLE'))
-                .setDescription(msg);
-            return interaction.reply({ embeds: [embed], components: [donateRow] });
-        }
+        const refused = roomQuota.refusal(interaction, kazagumo, client);
+        if (refused) return interaction.reply(refused);
 
         const tierConfig = subscriptionManager.getTierConfig(interaction.guild.id);
         const maxPlaylistAllowed = tierConfig.maxPlaylistTracks;

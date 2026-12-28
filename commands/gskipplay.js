@@ -2,6 +2,8 @@ const { EmbedBuilder } = require('discord.js');
 const settingsManager = require('../src/helpers/settingsManager');
 const subscriptionManager = require('../src/billing/subscriptionManager');
 const i18n = require('../src/helpers/i18nHelper');
+const planQueue = require('../src/helpers/planQueue');
+const roomQuota = require('../src/helpers/roomQuota');
 
 module.exports = {
     data: {
@@ -26,6 +28,10 @@ module.exports = {
             return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
+        const refused = roomQuota.refusal(interaction, kazagumo, client);
+        if (refused) return interaction.reply(refused);
+
+        const tierConfig = subscriptionManager.getTierConfig(guildId);
         const query = interaction.options.getString('query');
         await interaction.deferReply();
 
@@ -51,19 +57,21 @@ module.exports = {
         }
 
         if (result.type === 'PLAYLIST') {
-            for (let i = result.tracks.length - 1; i >= 0; i--) {
-                player.queue.unshift(result.tracks[i]);
+            const outcome = planQueue.addPlaylistNext(player, result.tracks, tierConfig);
+            const notes = planQueue.leftOutNotes(guildId, outcome, tierConfig);
+            if (!outcome.added.length) {
+                embed.setColor('#FFD600').setDescription(notes.trim());
+                return interaction.followUp({ embeds: [embed] });
             }
             if (player.playing || player._starting) {
                 player.skip();
             } else {
                 player.play();
             }
-            embed.setDescription(i18n.t(guildId, 'SKIPPLAY_PLAYLIST', { title: result.playlistName || 'Playlist' }));
+            embed.setDescription(i18n.t(guildId, 'SKIPPLAY_PLAYLIST', { title: result.playlistName || 'Playlist' }) + notes);
             await interaction.followUp({ embeds: [embed] });
         } else {
             const track = result.tracks[0];
-            const tierConfig = subscriptionManager.getTierConfig(guildId);
             if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
                 const durationMin = Math.floor((track.duration || 0) / 60);
                 embed.setColor('#FFD600')

@@ -2,18 +2,18 @@ const subscriptionManager = require('../billing/subscriptionManager');
 const i18n = require('./i18nHelper');
 
 /**
- * Adds several songs at once within the server's plan: songs per playlist, queue size, song length.
+ * Picks the songs of a playlist that the server's plan allows: how many, how long, and how many fit.
  * Every playlist, whichever command or button it came from, goes through here.
  * @returns {{ added: object[], tooLong: number, overLimit: boolean, queueFull: boolean }}
  */
-function addPlaylist(player, tracks, tierConfig, limit = tierConfig.maxPlaylistTracks) {
+function pick(tracks, tierConfig, limit, room) {
     const result = { added: [], tooLong: 0, overLimit: false, queueFull: false };
     for (const track of tracks) {
         if (result.added.length >= limit) {
             result.overLimit = true;
             break;
         }
-        if (player.queue.length >= tierConfig.maxQueue) {
+        if (result.added.length >= room) {
             result.queueFull = true;
             break;
         }
@@ -21,9 +21,22 @@ function addPlaylist(player, tracks, tierConfig, limit = tierConfig.maxPlaylistT
             result.tooLong++;
             continue;
         }
-        player.queue.add(track);
         result.added.push(track);
     }
+    return result;
+}
+
+/** Adds a playlist at the end of the queue. */
+function addPlaylist(player, tracks, tierConfig, limit = tierConfig.maxPlaylistTracks) {
+    const result = pick(tracks, tierConfig, limit, tierConfig.maxQueue - player.queue.length);
+    for (const track of result.added) player.queue.add(track);
+    return result;
+}
+
+/** Puts a playlist in front of the waiting songs. The player trims whatever no longer fits at the end. */
+function addPlaylistNext(player, tracks, tierConfig) {
+    const result = pick(tracks, tierConfig, tierConfig.maxPlaylistTracks, tierConfig.maxQueue);
+    if (result.added.length) player.queue.unshift(...result.added);
     return result;
 }
 
@@ -44,4 +57,4 @@ function leftOutNotes(guildId, result, tierConfig) {
     return notes.map(note => `\n${note}`).join('');
 }
 
-module.exports = { addPlaylist, queueFullText, leftOutNotes };
+module.exports = { addPlaylist, addPlaylistNext, queueFullText, leftOutNotes };
