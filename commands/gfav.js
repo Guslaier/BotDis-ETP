@@ -2,6 +2,8 @@ const { EmbedBuilder, SlashCommandBuilder } = require('discord.js');
 const favoriteManager = require('../src/helpers/favoriteManager');
 const settingsManager = require('../src/helpers/settingsManager');
 const i18n = require('../src/helpers/i18nHelper');
+const subscriptionManager = require('../src/billing/subscriptionManager');
+const planQueue = require('../src/helpers/planQueue');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -128,18 +130,27 @@ module.exports = {
                 });
             }
 
-            let loadedCount = 0;
+            const tierConfig = subscriptionManager.getTierConfig(guildId);
+            const outcome = { added: [], tooLong: 0, queueFull: false };
             for (const fav of favorites) {
+                if (player.queue.length >= tierConfig.maxQueue) {
+                    outcome.queueFull = true;
+                    break;
+                }
                 const searchRes = await kazagumo.search(fav.uri || `${fav.title} ${fav.author}`, {
                     requester: interaction.user
                 });
                 if (searchRes && searchRes.tracks.length > 0) {
-                    player.queue.add(searchRes.tracks[0]);
-                    loadedCount++;
+                    const { added, tooLong } = planQueue.addPlaylist(player, [searchRes.tracks[0]], tierConfig);
+                    outcome.added.push(...added);
+                    outcome.tooLong += tooLong;
                 }
             }
 
-            embed.setDescription(i18n.t(guildId, 'FAV_PLAY_ADDED', { count: loadedCount }));
+            const headline = outcome.added.length > 0 ? i18n.t(guildId, 'FAV_PLAY_ADDED', { count: outcome.added.length })
+                : (outcome.tooLong > 0 || outcome.queueFull) ? i18n.t(guildId, 'FAV_NONE_ADDED')
+                    : i18n.t(guildId, 'TRACK_NOT_FOUND');
+            embed.setDescription(headline + planQueue.leftOutNotes(guildId, outcome, tierConfig));
             await interaction.followUp({ embeds: [embed] });
 
             if (!player.playing && !player._starting && !player.paused) {

@@ -22,14 +22,14 @@ module.exports = {
                     name: isEn ? '🎵 Playback & Tracks' : '🎵 หมวดเล่นเพลง (Playback)',
                     value: isEn ? [
                         '`/gplay` - Play from Red Bird / Green Bird / Orange Cloud (supports `top` and `playlist`)',
-                        '`/gplaylist` - Load entire playlist or mix into queue (5-50 tracks)',
+                        '`/gplaylist` - Load entire playlist or mix into queue (up to 5 songs, Supporter 25)',
                         '`/gpause` - Pause current track',
                         '`/gresume` - Resume playback',
                         '`/gstop` - Stop music, clear queue, and leave voice channel',
                         '`/gfav` - Manage your personal favorite tracks (add, list, play, remove)'
                     ].join('\n') : [
                         '`/gplay` - เล่นเพลงเดี่ยวจาก นกแดง / นกเขียว / เมฆส้ม (มีตัวเลือก `top` แซงคิว และ `playlist`)',
-                        '`/gplaylist` - เล่นเพลย์ลิสต์/มิกซ์ ยกชุดลงในคิว (ดึงได้ 5-50 เพลง)',
+                        '`/gplaylist` - เล่นเพลย์ลิสต์/มิกซ์ ยกชุดลงในคิว (ครั้งละไม่เกิน 5 เพลง, Supporter 25 เพลง)',
                         '`/gpause` - หยุดเพลงชั่วคราว',
                         '`/gresume` - เล่นเพลงต่อ',
                         '`/gstop` - หยุดเล่น ล้างคิว และออกจากห้องเสียง',

@@ -31,7 +31,7 @@ test('free servers get songs up to 10 minutes, Supporters any length', (t) => {
 });
 
 test('every way of adding a song uses that one rule', () => {
-    for (const [file, times] of [['index.js', 2], ['commands/gplay.js', 2], ['commands/gplaylist.js', 1], ['commands/gskipplay.js', 1]]) {
+    for (const [file, times] of [['index.js', 1], ['commands/gplay.js', 1], ['commands/gskipplay.js', 1], ['src/helpers/planQueue.js', 1], ['commands/gplaylist.js', 0], ['commands/gfav.js', 0]]) {
         const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         assert.equal(source.split('exceedsSongLimit(track, tierConfig)').length - 1, times, file);
         assert.doesNotMatch(source, /track\.duration > /, file);

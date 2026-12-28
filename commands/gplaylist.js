@@ -2,6 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const settingsManager = require('../src/helpers/settingsManager');
 const subscriptionManager = require('../src/billing/subscriptionManager');
 const i18n = require('../src/helpers/i18nHelper');
+const planQueue = require('../src/helpers/planQueue');
 
 module.exports = {
     data: {
@@ -70,7 +71,7 @@ module.exports = {
         }
 
         const tierConfig = subscriptionManager.getTierConfig(interaction.guild.id);
-        const maxPlaylistAllowed = tierConfig.isSupporter ? 25 : 5;
+        const maxPlaylistAllowed = tierConfig.maxPlaylistTracks;
         const requestedLimit = interaction.options.getInteger('limit');
         const limit = requestedLimit ? Math.min(requestedLimit, maxPlaylistAllowed) : maxPlaylistAllowed;
         const query = interaction.options.getString('query');
@@ -97,33 +98,20 @@ module.exports = {
             return interaction.followUp({ embeds: [embed] });
         }
 
-        const addedTracks = [];
-        let skippedOver30Min = 0;
+        const outcome = planQueue.addPlaylist(player, result.tracks, tierConfig, limit);
 
-        for (const track of result.tracks) {
-            if (addedTracks.length >= maxPlaylistAllowed) break;
-            if (player.queue.length + addedTracks.length >= tierConfig.maxQueue) break;
-
-            if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
-                skippedOver30Min++;
-                continue;
-            }
-            addedTracks.push(track);
-            player.queue.add(track);
-        }
-
-        let desc = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${addedTracks.length} tracks)`;
+        let desc = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${outcome.added.length} tracks)`;
         if (!tierConfig.isSupporter) {
             desc += `\n*(${i18n.t(guildId, 'PLAYLIST_LIMIT_FREE')})*`;
         }
         if (requestedLimit && requestedLimit > maxPlaylistAllowed) {
             desc += `\n${i18n.t(guildId, 'PLAYLIST_LIMIT_WARNING', { limit: maxPlaylistAllowed })}`;
         }
-        if (skippedOver30Min > 0) {
-            desc += `\n${i18n.t(guildId, 'PLAYLIST_SKIPPED_30MIN', { count: skippedOver30Min })}`;
+        if (outcome.tooLong > 0) {
+            desc += `\n${i18n.t(guildId, 'PLAYLIST_SKIPPED_30MIN', { count: outcome.tooLong })}`;
         }
         if (player.queue.length >= tierConfig.maxQueue) {
-            desc += `\n*(${i18n.t(guildId, 'QUEUE_LIMIT_FREE')})*`;
+            desc += `\n*(${planQueue.queueFullText(guildId, tierConfig)})*`;
         }
 
         embed.setDescription(desc);

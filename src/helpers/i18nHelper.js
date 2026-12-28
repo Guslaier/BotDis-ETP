@@ -103,6 +103,7 @@ const dictionary = {
         FAV_MORE: '...และอีก {count} เพลง',
         FAV_PLAY_TIP: '💡 *พิมพ์ `/gfav play` เพื่อเล่นเพลงโปรดทั้งหมดเข้าคิวได้เลยครับ!*',
         FAV_REMOVED: '🗑️ ลบเพลง **{title}** ออกจากรายการเพลงโปรดเรียบร้อยแล้วครับ!',
+        FAV_NONE_ADDED: 'ℹ️ ยังไม่ได้เพิ่มเพลงโปรดลงในคิวครับ',
         FAV_PLAY_ADDED: '💖 เพิ่มเพลงโปรด **{count}** เพลงลงในคิวเรียบร้อยแล้วครับ! ปาร์ตี้เริ่มได้เลย! ⚡',
 
         // Supporter & Quotas
@@ -111,6 +112,7 @@ const dictionary = {
         CLUSTER_FULL: '⚠️ ขณะนี้ช่องสัญญาณเซิร์ฟเวอร์เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้งครับ',
         QUEUE_LIMIT_TITLE: '📋 คิวเพลงเต็มโควตา',
         QUEUE_LIMIT_FREE: '⚠️ คิวเพลงเซิร์ฟเวอร์ทั่วไปจำกัดสูงสุด 15 เพลง — ร่วมสนับสนุนเซิร์ฟเวอร์เพื่อขยายคิวเป็น 100 เพลง!',
+        QUEUE_LIMIT_SUPPORTER: '⚠️ คิวเพลงเต็ม 100 เพลงแล้วครับ รอให้เพลงในคิวเล่นไปก่อนแล้วค่อยเพิ่มใหม่',
         SONG_TOO_LONG_TITLE: '⏱️ เพลงนี้ยาวเกิน 10 นาที',
         SONG_TOO_LONG: '⏳ เพลงนี้ยาวเกิน 10 นาที ({duration}) — สิทธิพิเศษสำหรับผู้สนับสนุนฟังได้ยาวไม่จำกัด!',
         PLAYLIST_LIMIT_FREE: '⚠️ เซิร์ฟเวอร์ทั่วไป (Free) สามารถดึงเพลย์ลิสต์ได้ครั้งละสูงสุด 5 เพลงครับ (อัปเกรด Supporter ดึงได้สูงสุด 25 เพลง)',
@@ -277,6 +279,7 @@ const dictionary = {
         FAV_MORE: '...and {count} more tracks',
         FAV_PLAY_TIP: '💡 *Type `/gfav play` to queue all your favorite tracks!*',
         FAV_REMOVED: '🗑️ Removed **{title}** from your favorites list!',
+        FAV_NONE_ADDED: 'ℹ️ None of your favorites were added to the queue.',
         FAV_PLAY_ADDED: '💖 Added **{count}** favorite tracks to the queue! Let the party begin! ⚡',
 
         // Supporter & Quotas
@@ -285,6 +288,7 @@ const dictionary = {
         CLUSTER_FULL: '⚠️ Cluster streaming capacity temporarily reached. Please retry in a moment.',
         QUEUE_LIMIT_TITLE: '📋 Queue Limit Reached',
         QUEUE_LIMIT_FREE: '⚠️ Free queue limit reached (15 songs max) — Become a Supporter to expand queue up to 100 songs!',
+        QUEUE_LIMIT_SUPPORTER: '⚠️ The queue is full (100 songs). Add more once some have played.',
         SONG_TOO_LONG_TITLE: '⏱️ Track Exceeds 10 Minutes',
         SONG_TOO_LONG: '⏳ Track exceeds 10 minutes ({duration}) — Supporters enjoy unlimited song length!',
         PLAYLIST_LIMIT_FREE: '⚠️ Free servers can add up to 5 songs per playlist (Upgrade to Supporter for up to 25 songs)',

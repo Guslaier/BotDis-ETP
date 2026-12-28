@@ -191,7 +191,7 @@ pm2 start ecosystem.config.cjs --only goolix-node
 
 ### 🎵 Playback & Control
 - `/gplay <query> [top] [playlist]` — Play a song, search query, or URL (supports YouTube, SoundCloud, Spotify).
-- `/gplaylist <query> [limit]` — Enqueue full playlists or albums (5–100 tracks).
+- `/gplaylist <query> [limit]` — Enqueue playlists or albums (up to 5 tracks at a time, 25 for Supporter servers).
 - `/gautoplay` — Toggle intelligent continuous playback (YouTube Radio Mix with Artist Diversity).
 - `/gpause` — Pause current playback.
 - `/gresume` — Resume paused playback.

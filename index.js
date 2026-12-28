@@ -19,6 +19,7 @@ const lyricsHelper = require('./src/helpers/lyricsHelper');
 const dbManager = require('./src/database/dbManager');
 const controlGuard = require('./src/helpers/controlGuard');
 const botPermissions = require('./src/helpers/botPermissions');
+const planQueue = require('./src/helpers/planQueue');
 const { sendLyrics } = require('./src/helpers/liveLyrics');
 const { SessionStore, restoreAll } = require('./src/helpers/sessionStore');
 const nodeRouter = require('./src/cluster/NodeRouter');
@@ -889,7 +890,7 @@ client.on('interactionCreate', async interaction => {
                 const embed = new EmbedBuilder()
                     .setColor('#EF4444')
                     .setTitle(i18n.t(guildId, 'QUEUE_LIMIT_TITLE'))
-                    .setDescription(i18n.t(guildId, 'QUEUE_LIMIT_FREE'));
+                    .setDescription(planQueue.queueFullText(guildId, tierConfig));
                 return interaction.followUp({ embeds: [embed], components: [donateRow], flags: MessageFlags.Ephemeral });
             }
 
@@ -907,23 +908,9 @@ client.on('interactionCreate', async interaction => {
             const embed = new EmbedBuilder().setColor('#00FF88');
 
             if (result.type === 'PLAYLIST') {
-                const addedTracks = [];
-                let skippedTooLong = 0;
-
-                for (const track of result.tracks) {
-                    if (player.queue.length + addedTracks.length >= tierConfig.maxQueue) break;
-                    if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
-                        skippedTooLong++;
-                        continue;
-                    }
-                    addedTracks.push(track);
-                    player.queue.add(track);
-                }
-
-                let msg = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${addedTracks.length} tracks)`;
-                if (skippedTooLong > 0) {
-                    msg += `\n${i18n.t(guildId, 'PLAYLIST_SKIPPED_30MIN', { count: skippedTooLong })}`;
-                }
+                const outcome = planQueue.addPlaylist(player, result.tracks, tierConfig);
+                const msg = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${outcome.added.length} tracks)`
+                    + planQueue.leftOutNotes(guildId, outcome, tierConfig);
                 embed.setDescription(msg);
                 await interaction.followUp({ embeds: [embed], flags: MessageFlags.Ephemeral });
             } else {

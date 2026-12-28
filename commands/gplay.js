@@ -2,6 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const settingsManager = require('../src/helpers/settingsManager');
 const subscriptionManager = require('../src/billing/subscriptionManager');
 const i18n = require('../src/helpers/i18nHelper');
+const planQueue = require('../src/helpers/planQueue');
 
 module.exports = {
     data: {
@@ -82,7 +83,7 @@ module.exports = {
         if (player.queue.length >= tierConfig.maxQueue) {
             embed.setColor('#EF4444')
                 .setTitle(i18n.t(guildId, 'QUEUE_LIMIT_TITLE'))
-                .setDescription(i18n.t(guildId, 'QUEUE_LIMIT_FREE'));
+                .setDescription(planQueue.queueFullText(guildId, tierConfig));
             return interaction.followUp({ embeds: [embed], components: [donateRow] });
         }
 
@@ -99,25 +100,9 @@ module.exports = {
         }
 
         if (result.type === 'PLAYLIST') {
-            const addedTracks = [];
-            let skippedOver30Min = 0;
-
-            for (const track of result.tracks) {
-                if (player.queue.length + addedTracks.length >= tierConfig.maxQueue) break;
-
-                // Song duration limit check for free tier (default 10 min / 600s)
-                if (subscriptionManager.exceedsSongLimit(track, tierConfig)) {
-                    skippedOver30Min++;
-                    continue;
-                }
-                addedTracks.push(track);
-                player.queue.add(track);
-            }
-
-            let msg = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${addedTracks.length} tracks)`;
-            if (skippedOver30Min > 0) {
-                msg += `\n${i18n.t(guildId, 'PLAYLIST_SKIPPED_30MIN', { count: skippedOver30Min })}`;
-            }
+            const outcome = planQueue.addPlaylist(player, result.tracks, tierConfig);
+            const msg = `📋 **${result.playlistName || 'Playlist'}**\n\n${i18n.t(guildId, 'PLAYLIST_ADDED')} (${outcome.added.length} tracks)`
+                + planQueue.leftOutNotes(guildId, outcome, tierConfig);
             embed.setDescription(msg);
             await interaction.followUp({ embeds: [embed] });
         } else {
