@@ -34,7 +34,7 @@ class VoiceWorker {
      * @param {(track, filter, bitrate) => void} [opts.warmTrackStream] opens a stream ahead of its play
      * @param {(req) => boolean} opts.checkAuth
      * @param {object} [opts.voice] @discordjs/voice (injectable for tests)
-     * @param {Function} [opts.createResource] (stream, volume) => { resource, stream }
+     * @param {Function} [opts.createResource] (stream, volume, bitrate) => { resource, stream }
      */
     constructor(opts) {
         this.openTrackStream = opts.openTrackStream;
@@ -299,9 +299,10 @@ class VoiceWorker {
             if (session.activePlayId === playId) this._rampGain(session, gain);
             else track.gain = gain;
         };
+        const bitrate = msg.bitrate || '64k';
         let source;
         try {
-            source = await this.openTrackStream(track, Number(msg.seek) || 0, msg.filter || 'off', msg.bitrate || '64k');
+            source = await this.openTrackStream(track, Number(msg.seek) || 0, msg.filter || 'off', bitrate);
         } catch (err) {
             if (!session.destroyed && session.playId === playId) {
                 this._send(session, { op: 'playFailed', playId, error: err.message || String(err) });
@@ -314,7 +315,7 @@ class VoiceWorker {
             return;
         }
 
-        const { resource, stream } = this.createResource(source, session.volume);
+        const { resource, stream } = this.createResource(source, session.volume, bitrate);
         session.stream = stream;
         session.resource = resource;
         // Seeking reopens the same track: keep the correction it already has.

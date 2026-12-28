@@ -538,7 +538,7 @@ class Player {
     }
 
     _createBufferedResource(stream) {
-        return createBufferedResource(stream, this.volume ?? 100);
+        return createBufferedResource(stream, this.volume ?? 100, this.getBitrate());
     }
 
     /**

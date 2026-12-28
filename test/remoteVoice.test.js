@@ -117,7 +117,7 @@ beforeEach(async () => {
             onOpen(track, seek);
             return stream;
         },
-        createResource: (stream, volume) => ({ stream, resource: { volume: { setVolume(v) { this.value = v; } }, initial: volume } })
+        createResource: (stream, volume, bitrate) => ({ stream, resource: { volume: { setVolume(v) { this.value = v; } }, initial: volume, bitrate } })
     });
     server = http.createServer();
     worker.attach(server);
@@ -165,6 +165,7 @@ test('a track plays on the node and its natural end reaches the bot as idle', as
     assert.equal(result.realSource, 'YouTube (Direct)');
     assert.equal(opened[0].seek, 30);
     assert.equal(opened[0].bitrate, '128k');
+    assert.equal(voice.players[0].resource.bitrate, '128k', 'the last encoder before Discord gets it too');
     assert.equal(opened[0].track.uri, track.uri);
 
     nodePlayer.setStatus('playing');
